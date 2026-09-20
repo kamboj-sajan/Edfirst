@@ -1,0 +1,78 @@
+{
+  "cohorts": [
+    {
+      "cohort": "Morning",
+      "learners": 48,
+      "median_study_min": 35,
+      "mean_score": 71
+    },
+    {
+      "cohort": "Afternoon",
+      "learners": 52,
+      "median_study_min": 28,
+      "mean_score": 66
+    },
+    {
+      "cohort": "Evening",
+      "learners": 61,
+      "median_study_min": 42,
+      "mean_score": 78
+    },
+    {
+      "cohort": "Weekend-only",
+      "learners": 24,
+      "median_study_min": 19,
+      "mean_score": 58
+    }
+  ],
+  "chartAnalysis": {
+    "visualId": "vis-sample-figure-1",
+    "kind": "chart",
+    "title": "Figure 1 \u2014 Mean quiz score by study cohort",
+    "axes": {
+      "x": "Study cohort",
+      "y": "Mean quiz score (%)"
+    },
+    "legend": [],
+    "units": "%",
+    "values": [
+      {
+        "label": "Morning",
+        "value": 71,
+        "uncertain": false
+      },
+      {
+        "label": "Afternoon",
+        "value": 66,
+        "uncertain": false
+      },
+      {
+        "label": "Evening",
+        "value": 78,
+        "uncertain": false
+      },
+      {
+        "label": "Weekend-only",
+        "value": 58,
+        "uncertain": false
+      }
+    ],
+    "trends": [
+      "The Evening cohort scores highest, and also reports the highest median study time.",
+      "The Weekend-only cohort scores lowest and reports the lowest median study time.",
+      "Across these four cohorts, mean score moves in the same direction as median study time."
+    ],
+    "description": "A vertical bar chart comparing the mean quiz score of four study cohorts. Evening is highest at 78%, followed by Morning at 71%, Afternoon at 66%, and Weekend-only lowest at 58%. The y-axis runs from 0 to 100 percent.",
+    "imageKey": "seed/figure-1-mean-score-by-cohort.png",
+    "uncertain": false
+  },
+  "videoDurationSec": 90,
+  "files": {
+    "pdf": "lesson-summarising-distributions.pdf",
+    "chart": "figure-1-mean-score-by-cohort.png",
+    "video": "lecture-reading-a-box-plot.mp4",
+    "vtt": "lecture-reading-a-box-plot.vtt",
+    "transcript": "lecture-reading-a-box-plot.transcript.json",
+    "text": "lesson-describing-one-number.md"
+  }
+}

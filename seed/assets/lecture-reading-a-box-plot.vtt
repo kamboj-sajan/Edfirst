@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:15.000
+Welcome to lecture three of the sample course. In this short lecture we read a box plot and say exactly what each part of it stands for.
+
+00:00:15.000 --> 00:00:30.000
+A box plot draws five numbers. The minimum, the first quartile, the median, the third quartile, and the maximum. Together those five numbers describe a whole distribution.
+
+00:00:30.000 --> 00:00:45.000
+The box runs from the first quartile to the third quartile, so the box covers the middle half of the data. The width of that box is the interquartile range.
+
+00:00:45.000 --> 00:01:00.000
+The line drawn inside the box marks the median. If that line sits nearer one end of the box than the other, the distribution is skewed toward the longer side.
+
+00:01:00.000 --> 00:01:15.000
+The whiskers reach out to the most distant values that are still within one and a half interquartile ranges of the box. Anything beyond a whisker is plotted separately and treated as an outlier.
+
+00:01:15.000 --> 00:01:30.000
+Because every box plot uses the same five numbers, several of them can be placed side by side. Comparing the boxes compares the spread of the groups, and comparing the medians compares their centres.

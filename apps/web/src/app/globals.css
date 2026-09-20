@@ -1,0 +1,355 @@
+@import 'tailwindcss';
+
+/**
+ * EdFirst design tokens.
+ *
+ * Calm and legible over long study sessions: deep navy navigation, a warm
+ * off-white page, indigo for the primary action, teal for progress and success,
+ * and a restrained amber reserved for an approaching deadline.
+ *
+ * Dark mode is chosen, not inverted: each token has its own dark value stepped
+ * for the dark surface. Both the OS setting and the in-app toggle are honoured,
+ * and the toggle wins either way.
+ */
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace;
+
+  --radius-card: 0.875rem;
+  --radius-control: 0.625rem;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --page: #faf8f5;
+  --surface: #ffffff;
+  --surface-2: #f5f2ed;
+  --surface-3: #ece7e0;
+  --surface-inset: #f8f6f2;
+
+  /* Navigation is deep navy in both themes; it is the product's anchor. */
+  --nav: #141c33;
+  --nav-2: #1e2a4a;
+  --nav-ink: #e8ecf7;
+  --nav-ink-muted: #9aa6c4;
+
+  /* Ink */
+  --ink: #171a21;
+  --ink-2: #4a5160;
+  --ink-3: #6e7687;
+  --ink-inverse: #ffffff;
+
+  /* Lines */
+  --line: #e2ddd4;
+  --line-strong: #cdc6ba;
+  --focus: #4f46e5;
+
+  /* Brand and intent */
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef2ff;
+  --primary-ink: #ffffff;
+
+  --accent: #0d9488;          /* progress and success */
+  --accent-soft: #e6f5f3;
+  --warn: #b45309;            /* an approaching deadline, never alarm */
+  --warn-soft: #fdf3e3;
+  --danger: #b91c1c;
+  --danger-soft: #fdeceb;
+  --neutral-soft: #f1efeb;
+
+  /* Chart roles. Validated for this surface: lightness band, chroma floor,
+     colour-vision separation, normal-vision separation, and contrast. */
+  --chart-surface: #faf8f5;
+  --series-1: #4f46e5;        /* indigo  */
+  --series-2: #0d9488;        /* teal    */
+  --series-3: #d97706;        /* amber   */
+  --series-4: #be185d;        /* rose    */
+  --grid: #e5e0d8;
+  --axis: #b9b2a6;
+
+  /* Sequential ramp, one hue light to dark, for the engagement heatmap. */
+  --seq-0: #f2f0fb;
+  --seq-1: #ddd9f7;
+  --seq-2: #c0b9f0;
+  --seq-3: #9d93e7;
+  --seq-4: #7a6edc;
+  --seq-5: #5b4fd0;
+  --seq-6: #4238b4;
+
+  --shadow-card: 0 1px 2px rgb(23 26 33 / 0.05), 0 1px 3px rgb(23 26 33 / 0.06);
+  --shadow-raised: 0 4px 12px rgb(23 26 33 / 0.08), 0 1px 3px rgb(23 26 33 / 0.06);
+}
+
+/* The OS preference, unless a light theme has been explicitly chosen. */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme='light'])) {
+    color-scheme: dark;
+
+    --page: #0f131c;
+    --surface: #161b27;
+    --surface-2: #1c2231;
+    --surface-3: #252c3d;
+    --surface-inset: #131822;
+
+    --nav: #0c111c;
+    --nav-2: #161d2e;
+    --nav-ink: #e6eaf5;
+    --nav-ink-muted: #8d99b8;
+
+    --ink: #f2f4f9;
+    --ink-2: #b6bdcd;
+    --ink-3: #8a93a6;
+    --ink-inverse: #0f131c;
+
+    --line: #2a3243;
+    --line-strong: #3a4459;
+    --focus: #8b85f5;
+
+    --primary: #7d75ee;
+    --primary-hover: #8f88f2;
+    --primary-soft: #1e2140;
+    --primary-ink: #0f131c;
+
+    --accent: #2dd4bf;
+    --accent-soft: #10312f;
+    --warn: #e0a83c;
+    --warn-soft: #33270f;
+    --danger: #f87171;
+    --danger-soft: #3a1717;
+    --neutral-soft: #1c2231;
+
+    --chart-surface: #131722;
+    --series-1: #7d75ee;
+    --series-2: #0d9488;
+    --series-3: #c08401;
+    --series-4: #e2508f;
+    --grid: #262d3d;
+    --axis: #4a5468;
+
+    --seq-0: #1a1f2e;
+    --seq-1: #242a45;
+    --seq-2: #32355f;
+    --seq-3: #43447e;
+    --seq-4: #55519f;
+    --seq-5: #6a62c4;
+    --seq-6: #8079e3;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+    --shadow-raised: 0 6px 20px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+  }
+}
+
+/* The in-app toggle, which wins over the OS in both directions. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #0f131c;
+  --surface: #161b27;
+  --surface-2: #1c2231;
+  --surface-3: #252c3d;
+  --surface-inset: #131822;
+
+  --nav: #0c111c;
+  --nav-2: #161d2e;
+  --nav-ink: #e6eaf5;
+  --nav-ink-muted: #8d99b8;
+
+  --ink: #f2f4f9;
+  --ink-2: #b6bdcd;
+  --ink-3: #8a93a6;
+  --ink-inverse: #0f131c;
+
+  --line: #2a3243;
+  --line-strong: #3a4459;
+  --focus: #8b85f5;
+
+  --primary: #7d75ee;
+  --primary-hover: #8f88f2;
+  --primary-soft: #1e2140;
+  --primary-ink: #0f131c;
+
+  --accent: #2dd4bf;
+  --accent-soft: #10312f;
+  --warn: #e0a83c;
+  --warn-soft: #33270f;
+  --danger: #f87171;
+  --danger-soft: #3a1717;
+  --neutral-soft: #1c2231;
+
+  --chart-surface: #131722;
+  --series-1: #7d75ee;
+  --series-2: #0d9488;
+  --series-3: #c08401;
+  --series-4: #e2508f;
+  --grid: #262d3d;
+  --axis: #4a5468;
+
+  --seq-0: #1a1f2e;
+  --seq-1: #242a45;
+  --seq-2: #32355f;
+  --seq-3: #43447e;
+  --seq-4: #55519f;
+  --seq-5: #6a62c4;
+  --seq-6: #8079e3;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-raised: 0 6px 20px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+/* ------------------------------------------------------------------ base */
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* A visible focus ring everywhere, never removed. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--primary) 26%, transparent);
+}
+
+/* Skip link for keyboard users. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+/* ------------------------------------------------------------ utilities */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.prose-notes {
+  line-height: 1.7;
+}
+.prose-notes h1,
+.prose-notes h2,
+.prose-notes h3 {
+  font-weight: 600;
+  color: var(--ink);
+  margin-block: 1.25em 0.5em;
+}
+.prose-notes p {
+  margin-block: 0.75em;
+  color: var(--ink-2);
+}
+.prose-notes ul,
+.prose-notes ol {
+  margin-block: 0.75em;
+  padding-inline-start: 1.25em;
+  color: var(--ink-2);
+}
+.prose-notes li {
+  margin-block: 0.35em;
+  list-style: disc;
+}
+.prose-notes ol li {
+  list-style: decimal;
+}
+.prose-notes strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.prose-notes code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--surface-2);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.prose-notes table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 1em;
+  font-size: 0.9rem;
+}
+.prose-notes th,
+.prose-notes td {
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+}
+.prose-notes th {
+  background: var(--surface-2);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Meaningful feedback only: a quiz completed, a goal reached. */
+@keyframes edfirst-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes edfirst-pop {
+  0% { transform: scale(0.94); opacity: 0; }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes edfirst-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.animate-rise { animation: edfirst-rise 0.28s ease-out both; }
+.animate-pop { animation: edfirst-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-recording { animation: edfirst-pulse 1.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Thin, unobtrusive scrollbars inside study panels. */
+.scroll-panel {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.scroll-panel::-webkit-scrollbar { width: 10px; }
+.scroll-panel::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}

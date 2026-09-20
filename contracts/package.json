@@ -1,0 +1,21 @@
+{
+  "name": "@edfirst/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "EdFirst learning-commitment escrow contract for EDU Chain.",
+  "scripts": {
+    "build": "hardhat compile",
+    "test": "hardhat test",
+    "deploy": "hardhat run scripts/deploy.js --network eduTestnet",
+    "deploy:testnet": "hardhat run scripts/deploy.js --network eduTestnet",
+    "deploy:local": "hardhat run scripts/deploy.js --network hardhat",
+    "fund:pool": "hardhat run scripts/fundPool.js --network eduTestnet",
+    "verify": "hardhat verify --network eduTestnet"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "5.0.0",
+    "@openzeppelin/contracts": "5.6.1",
+    "hardhat": "2.29.1",
+    "solc": "^0.8.28"
+  }
+}
