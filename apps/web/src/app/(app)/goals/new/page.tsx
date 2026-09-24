@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useConfig, useCourses, useCreateGoal, useGoalPreview, useMe } from '@/lib/hooks';
-import { formatTokenAmount, parseTokenAmount } from '@/lib/format';
+import { parseTokenAmount } from '@/lib/format';
 import { PageHeader } from '@/components/shell';
 import {
-  Badge, Button, Callout, Card, CardHeader, Checkbox, Field, Input, Select, SimulatedBadge, useToast,
+  Button, Callout, Card, CardHeader, Checkbox, Field, Input, Select, SimulatedBadge,
+  useToast,
 } from '@/components/ui';
 import { NetworkBadge, WalletPanel, useWallet } from '@/components/wallet';
 

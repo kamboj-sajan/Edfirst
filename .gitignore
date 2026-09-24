@@ -16,3 +16,10 @@ contracts/typechain-types/
 playwright-report/
 test-results/
 .e2e/
+
+# Local working notes, not part of the published project.
+CLAUDE.md
+.claude/
+
+# Third-party material used for local testing; not part of the sample course.
+seed/assets/Course: Psychology of Learning | SWAYAM.pdf

@@ -18,7 +18,7 @@ import { analyticsConfig } from '@edfirst/core';
 import { config } from '../config.js';
 import { K, SK } from './keys.js';
 import { FileDocumentStore } from './fileStore.js';
-import { DynamoDocumentStore } from './dynamoStore.js';
+import { PostgresDocumentStore } from './postgresStore.js';
 import { ConditionFailedError, type DocumentStore, type StoredItem } from './store.js';
 
 /** Strips the storage envelope so callers receive a clean domain object. */
@@ -647,7 +647,7 @@ export class Repositories {
       ...K.proctoring(session.sessionId), entity: 'proctoring_session',
       gsi1pk: K.proctoringByCourse(session.courseId), gsi1sk: `${session.startedAt}#${session.sessionId}`,
       gsi2pk: K.proctoringRetention(), gsi2sk: session.deleteAfter,
-      // DynamoDB TTL is a backstop; the retention job deletes the recordings.
+      // The stored TTL is a backstop; the retention job deletes the recordings.
       ttl: Math.floor(new Date(session.deleteAfter).getTime() / 1000) + 86_400,
       ...session,
     });
@@ -755,8 +755,22 @@ export class Repositories {
 }
 
 export function createStore(): DocumentStore {
-  if (config.store === 'dynamodb') {
-    return new DynamoDocumentStore({ tableName: config.tableName, region: config.region });
+  if (config.store === 'postgres') {
+    if (!config.postgres.url) {
+      throw new Error(
+        'EDFIRST_STORE=postgres needs a connection string in DATABASE_URL (or EDFIRST_POSTGRES_URL).',
+      );
+    }
+    return new PostgresDocumentStore({
+      connectionString: config.postgres.url,
+      tableName: config.postgres.itemsTable,
+      max: config.postgres.poolSize,
+      // `pg` does not read `sslmode` from the URL the way psql does, so TLS is
+      // decided here. Verification stays on unless explicitly disabled.
+      ...(config.postgres.url.includes('sslmode=disable')
+        ? {}
+        : { ssl: { rejectUnauthorized: config.postgres.rejectUnauthorized } }),
+    });
   }
   return new FileDocumentStore(path.join(config.dataDir, 'table.json'));
 }
@@ -769,4 +783,4 @@ export function repositories(): Repositories {
 
 export { ConditionFailedError, K, SK };
 export type { DocumentStore, StoredItem };
-export { FileDocumentStore, DynamoDocumentStore };
+export { FileDocumentStore, PostgresDocumentStore };

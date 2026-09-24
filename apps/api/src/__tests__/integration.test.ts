@@ -222,6 +222,114 @@ describe('the tutor answers from the material or says it cannot', () => {
   });
 });
 
+/* --------------------------------------------------------- agentic tutor */
+
+describe('the tutor’s tools cannot widen what the caller may see', () => {
+  /**
+   * The tools are the reason this test exists.
+   *
+   * Retrieval used to happen once, in the route, where a single access check
+   * was enough. Now the model issues its own queries, so the check lives inside
+   * each tool — and the failure this guards against is a tool that filters
+   * after ranking, or not at all, which would let a well-aimed query surface
+   * another learner's material.
+   *
+   * The forbidden chunk is deliberately the *best* match for the query.
+   */
+  test('a tool never returns a chunk outside the caller’s scope, even the best match', async () => {
+    const outsider = await register('toolkit-outsider@test.local');
+    const owner = await register('toolkit-owner@test.local');
+
+    const ownerCourse = await call<{ course: { courseId: string } }>('POST', '/v1/courses', {
+      token: owner.token, body: { title: 'Private toolkit course', description: '' },
+    });
+    await makeLecture(owner.token, ownerCourse.body.course.courseId, 'Kurtosis and tails', SAMPLE);
+
+    const outsiderCourse = await call<{ course: { courseId: string } }>('POST', '/v1/courses', {
+      token: outsider.token, body: { title: 'Outsider course', description: '' },
+    });
+    const outsiderCourseId = outsiderCourse.body.course.courseId;
+
+    const forbidden = await repositories().listChunks(
+      (await repositories().listLectures(ownerCourse.body.course.courseId))[0]!.lectureId,
+    );
+    assert.ok(forbidden.length > 0, 'the owner’s lecture should have produced chunks');
+    const forbiddenIds = new Set(forbidden.map((c) => c.chunkId));
+
+    const { buildToolkit, toolkitScope } = await import('../services/tutorTools.js');
+    const scope = await toolkitScope({ userId: outsider.userId, role: 'student' } as never);
+    const { toolkit, seed, trace } = await buildToolkit({
+      scope: { ...scope, courseIds: [outsiderCourseId] },
+      question: 'kurtosis',
+      questionEmbedding: (await providers().embeddings.embed(['kurtosis'])).vectors[0] ?? [],
+    });
+
+    // Nothing the seed retrieval found may be the owner's.
+    for (const s of seed) assert.equal(forbiddenIds.has(s.chunk.chunkId), false);
+
+    // Nor anything a search the model chose itself finds.
+    const searched = await toolkit.search({ query: 'kurtosis and tails' });
+    for (const e of searched.evidence) assert.equal(forbiddenIds.has(e.chunkId), false);
+
+    // Nor a direct fetch that names the private lecture outright.
+    const lectureId = forbidden[0]!.lectureId;
+    const page = await toolkit.page({ lectureId, page: 1 });
+    assert.deepEqual(page.evidence, []);
+    const transcript = await toolkit.transcript({ lectureId, startSec: 0, endSec: 100_000 });
+    assert.deepEqual(transcript.evidence, []);
+
+    // And the trace agrees: the steps ran and returned nothing forbidden.
+    for (const step of trace().steps) {
+      for (const id of step.chunkIds) assert.equal(forbiddenIds.has(id), false);
+    }
+  });
+
+  test('the step budget is spent, and refusals are recorded rather than run', async () => {
+    const user = await register('toolkit-budget@test.local');
+    const course = await call<{ course: { courseId: string } }>('POST', '/v1/courses', {
+      token: user.token, body: { title: 'Budget course', description: '' },
+    });
+    const courseId = course.body.course.courseId;
+    await makeLecture(user.token, courseId, 'Spread and variation', SAMPLE);
+
+    const { buildToolkit, toolkitScope } = await import('../services/tutorTools.js');
+    const scope = await toolkitScope({ userId: user.userId, role: 'student' } as never);
+    const { toolkit, trace } = await buildToolkit({
+      scope: { ...scope, courseIds: [courseId] },
+      question: 'spread',
+      questionEmbedding: (await providers().embeddings.embed(['spread'])).vectors[0] ?? [],
+      // One step, already spent by the seed retrieval.
+      budget: { maxSteps: 1, maxEvidenceChars: 12_000 },
+    });
+
+    const refused = await toolkit.search({ query: 'something else entirely' });
+    assert.deepEqual(refused.evidence, []);
+    assert.match(refused.note ?? '', /no further searches/i);
+
+    const steps = trace().steps;
+    assert.equal(steps.at(-1)?.skipped, 'budget-exhausted');
+    assert.equal(steps.filter((s) => !s.skipped).length, 1);
+  });
+
+  test('an answer reports the steps it took', async () => {
+    const user = await register('toolkit-trace@test.local');
+    const course = await call<{ course: { courseId: string } }>('POST', '/v1/courses', {
+      token: user.token, body: { title: 'Trace course', description: '' },
+    });
+    const courseId = course.body.course.courseId;
+    await makeLecture(user.token, courseId, 'Describing spread', SAMPLE);
+
+    const result = await call<{ answer: { steps?: { tool: string; returned: number }[] } }>(
+      'POST', '/v1/tutor/ask',
+      { token: user.token, body: { courseId, message: 'What is the range?' } },
+    );
+    assert.equal(result.status, 200);
+    const steps = result.body.answer.steps ?? [];
+    assert.ok(steps.length >= 1, 'the answer should record how it searched');
+    assert.equal(steps[0]!.tool, 'search_chunks');
+  });
+});
+
 /* -------------------------------------------------------------- quizzes */
 
 describe('quizzes are graded on the server', () => {

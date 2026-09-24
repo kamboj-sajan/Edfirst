@@ -54,5 +54,22 @@ export {
   DemoCapabilityError, signObjectUrl, verifyObjectUrl,
   createDemoStorageProvider, createDemoEmbeddingProvider, createDemoGenerationProvider,
 };
+
+/**
+ * Re-exported for the self-hosted bundle.
+ *
+ * These four are not simulations. PDF extraction runs pdfjs over the real
+ * file, frame extraction shells out to real ffmpeg, caption parsing reads a
+ * real subtitle track, and in-app notifications are the delivery mechanism the
+ * product actually uses. They live in this package because it was the first to
+ * need them, not because they are demo-grade — so a bundle that reuses them is
+ * reusing working code rather than falling back to a stub.
+ */
+export {
+  createDemoDocumentProvider, createDemoFrameProvider, createDemoTranscriptionProvider,
+} from './extraction.js';
+export {
+  createDemoFaceSignalProvider, createDemoNotificationProvider, createDemoSpeechProvider,
+} from './misc.js';
 export { embedText, DEMO_EMBEDDING_VERSION } from './embeddings.js';
 export * from './textkit.js';

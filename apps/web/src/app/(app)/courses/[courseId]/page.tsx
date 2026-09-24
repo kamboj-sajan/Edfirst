@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
 import { useCourse } from '@/lib/hooks';
 import { formatTimestamp, relativeTime, stageLabel, statusTone } from '@/lib/format';
 import { PageHeader } from '@/components/shell';
@@ -14,7 +13,6 @@ export default function CourseDetailPage() {
   const params = useParams<{ courseId: string }>();
   const courseId = params.courseId;
   const { data, isLoading, error, refetch } = useCourse(courseId);
-  const [showOutline, setShowOutline] = useState<string | null>(null);
 
   if (isLoading) return <LoadingPanel label="Loading course" />;
   if (error) return <div className="p-8"><ErrorNote error={error} retry={refetch} /></div>;

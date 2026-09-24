@@ -5,8 +5,7 @@ import { useApproveClarification, useCourses, useInsights } from '@/lib/hooks';
 import { formatTimestamp, relativeTime } from '@/lib/format';
 import { PageHeader } from '@/components/shell';
 import {
-  Badge, Button, Callout, Card, CardHeader, EmptyState, LoadingPanel, Select,
-  Textarea, useToast,
+  Badge, Button, Card, CardHeader, EmptyState, LoadingPanel, Select, Textarea, useToast,
 } from '@/components/ui';
 
 export default function InsightsPage() {

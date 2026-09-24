@@ -10,9 +10,8 @@
  * `{ mode: 'demo' }` and the interface labels it as simulated.
  */
 import type {
-  ExtractionResult, GenerationProvider, LanguageCode, NoteSection, Notes, Outline,
-  OutlineSection, ProviderOrigin, Question, QuestionOption, SourceRef, StructuredTable,
-  VisualAnalysis,
+  ExtractionResult, GenerationProvider, LanguageCode, NoteSection, OutlineSection,
+  ProviderOrigin, Question, QuestionOption, SourceRef, StructuredTable, VisualAnalysis,
 } from '@edfirst/core';
 import { newId } from '@edfirst/core';
 import {
@@ -698,6 +697,39 @@ export function createDemoGenerationProvider(): GenerationProvider {
         return { answer: insufficientMessage(language), citedChunkIds: [], insufficientEvidence: true, origin };
       }
       return { ...extracted, insufficientEvidence: false, origin };
+    },
+
+    /**
+     * The same answer, but the evidence is searched for rather than supplied.
+     *
+     * This is a real loop, not a stand-in for one: it answers from the seed
+     * when the seed is enough, and otherwise re-searches on terms drawn from
+     * the question that the evidence does not already cover, merging what comes
+     * back before trying again. It is deterministic, which is what makes it
+     * testable — and it terminates on its own as well as on the guard's budget,
+     * because it stops as soon as a refinement adds nothing new.
+     */
+    async answerWithTools({ question, history, seed, language }, toolkit) {
+      let evidence: Evidence[] = [...seed];
+      const seen = new Set(evidence.map((e) => e.chunkId));
+
+      for (;;) {
+        const attempt = await this.answer({ question, history, evidence, language });
+        if (!attempt.insufficientEvidence) return attempt;
+
+        // Terms the question asks about that nothing retrieved so far mentions.
+        const haystack = evidence.map((e) => e.content.toLowerCase()).join(' ');
+        const missing = keyTerms(question, 4).filter((t) => t.length > 3 && !haystack.includes(t));
+        if (!missing.length) return attempt;
+
+        const { evidence: found } = await toolkit.search({ query: missing.join(' ') });
+        const fresh = found.filter((e) => !seen.has(e.chunkId));
+        // No new evidence means another pass would reach the same conclusion.
+        if (!fresh.length) return attempt;
+
+        for (const e of fresh) seen.add(e.chunkId);
+        evidence = [...evidence, ...fresh];
+      }
     },
 
     async summariseConfusion({ questions, lectureTitle, evidence }) {

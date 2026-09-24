@@ -16,8 +16,8 @@ import { repositories } from '../repos/index.js';
 import { providers } from '../services/providers.js';
 import { requireInstructor, requireLectureRead } from '../services/access.js';
 import {
-  addSignals, analyzeFrames, disclosure, effectivePolicy, endSession, grantConsent,
-  recordingUploadUrl, review, startSession,
+  addSignals, analyzeFrames, announceQualifyingAttempt, disclosure, effectivePolicy,
+  endSession, grantConsent, liveView, recordingUploadUrl, review, startSession,
 } from '../services/proctoring.js';
 
 export function proctoringRoutes(): Router {
@@ -75,6 +75,9 @@ export function proctoringRoutes(): Router {
 
     await repos.saveProctoring({ ...session, attemptId });
     await repos.saveAttempt({ ...attempt, proctoringSessionId: session.sessionId });
+    // The instructor is told once, when the attempt is linked — not on every
+    // segment upload.
+    await announceQualifyingAttempt(session.sessionId);
     res.json({ linked: true });
   }));
 
@@ -165,6 +168,11 @@ export function proctoringRoutes(): Router {
       consent: session.consent,
       deleteAfter: session.deleteAfter,
     });
+  }));
+
+  /** Near-live view of an attempt in progress. Instructors of the course only. */
+  router.get('/review/session/:sessionId/live', requireAuth, handler(async (req, res) => {
+    res.json(await liveView(req.principal!, param(req, 'sessionId')));
   }));
 
   router.post('/review/session/:sessionId', requireAuth, validate(proctoringReviewSchema), handler(async (req, res) => {

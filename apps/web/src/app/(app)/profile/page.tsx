@@ -5,8 +5,8 @@ import { useConfig, useMe, usePoints, useStreak, useUpdateProfile } from '@/lib/
 import { formatDate, relativeTime } from '@/lib/format';
 import { PageHeader } from '@/components/shell';
 import {
-  Badge, Button, Callout, Card, CardHeader, Checkbox, Field, Input, LoadingPanel,
-  Select, useToast,
+  Button, Callout, Card, CardHeader, Checkbox, Field, Input, LoadingPanel, Select,
+  useToast,
 } from '@/components/ui';
 import { StatTile, StreakStrip } from '@/components/charts';
 import { WalletPanel } from '@/components/wallet';

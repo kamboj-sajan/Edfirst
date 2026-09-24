@@ -1,8 +1,8 @@
 # API reference
 
-Base path `/v1`. JSON in, JSON out. One Express app serves this locally
-(`node dist/server.js`) and behind API Gateway (`dist/lambda.apiHandler`), so
-this document describes both.
+Base path `/v1`. JSON in, JSON out. One Express app serves this
+(`node dist/server.js`), locally and in a container alike, so this document
+describes both.
 
 ## Conventions
 
@@ -29,8 +29,8 @@ machine-readable code:
 | 429 | `rate_limited` | Bucket exhausted; `Retry-After` is set. |
 | 503 | `unavailable` | A configured integration failed. **Never returned as a success.** |
 
-503 matters. In connected mode, if Bedrock or Transcribe fails, the endpoint
-returns 503 with the stage that failed. It does not fall back to demo generation
+503 matters. In connected mode, if generation or transcription fails, the
+endpoint returns 503 with the stage that failed. It does not fall back to demo generation
 and present the result as real.
 
 **Request ids.** Every response carries `x-request-id`; every log line for that
@@ -71,7 +71,7 @@ Replaying one returns the original result rather than repeating the effect.
 |---|---|---|
 | POST | `/signup` | `email`, `password`, `name`, `role`, `timezone`. `role` cannot be `admin`; administrators are made by an existing administrator or by `EDFIRST_ADMIN_EMAIL` on first run. |
 | POST | `/signin` | `email`, `password` → token + profile |
-| POST | `/verify` | Confirmation code (Cognito flow) |
+| POST | `/verify` | Confirmation code. Local auth only; an OIDC issuer owns this flow. |
 | POST | `/forgot-password` | Always 200, whether or not the address exists |
 | POST | `/reset-password` | `email`, `code`, `password` |
 | POST | `/signout` | Clears the cookie |
@@ -124,7 +124,7 @@ not merely filtered out of the response — it is not in the index being queried
 
 Bytes go browser → storage directly through a URL scoped to one key, one content
 type and 15 minutes. They never pass through the API, so upload size is not
-bounded by a Lambda request limit.
+bounded by the API's own request limit.
 
 `POST /:lectureId/retry` re-runs one stage against the persisted outputs of
 earlier ones. Retrying `generating_quiz` reads the stored transcript. It does not
@@ -201,15 +201,25 @@ The response:
   "citations": [{ "chunkId": "…", "lectureId": "…", "title": "…",
                   "page": 3, "timestampSec": null, "excerpt": "…" }],
   "insufficient": false,
+  "steps": [{ "step": 1, "tool": "search_chunks", "args": { "query": "…" },
+              "returned": 6, "chunkIds": ["…"], "durationMs": 12 }],
   "origin": { "mode": "demo", "provider": "…", "model": "…" }
 }
 ```
 
-Entitlements are applied to the candidate set **before** ranking, so material
-the caller may not read cannot displace material they can. Citations are
-validated against the chunks actually retrieved and anything else is dropped —
-a reference cannot be invented, because references are only ever emitted from
-evidence that was used.
+`steps` is how the answer was searched for. The tutor is seeded with one
+retrieval and may call `search_chunks`, `fetch_page` or `fetch_transcript` to
+look further, up to `EDFIRST_TUTOR_MAX_STEPS` calls. A step carrying `skipped`
+was refused rather than run — a repeat of an identical search, or one past the
+budget. The trace is recorded by the guard around the tools, not reported by the
+model, so it describes what actually happened.
+
+Entitlements are applied to the candidate set **before** ranking, and they are
+applied inside each tool rather than once per request, so a model choosing its
+own queries cannot reach material the caller may not read. Citations are
+validated against the union of everything the tools returned and anything else
+is dropped — a reference cannot be invented, because references are only ever
+emitted from evidence that was gathered.
 
 When retrieval finds nothing that covers the question, `insufficient: true` and
 the answer says so. It does not answer from general knowledge and present it as
@@ -365,7 +375,7 @@ and the time.
 |---|---|---|
 | GET | `/languages` | Supported languages and the glossary |
 | POST | `/translate` | Cached by source **version**, so a regenerated note cannot serve a stale translation |
-| POST | `/audio` | Polly; cached by note version, language and voice |
+| POST | `/audio` | Narration; cached by note version, language and voice |
 
 ---
 

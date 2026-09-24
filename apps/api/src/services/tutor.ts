@@ -1,18 +1,23 @@
 /**
  * The source-grounded tutor.
  *
- * Retrieval is scoped by the caller's own entitlements before ranking, and
- * citations are validated against the chunks that were actually retrieved — so
- * a reference the model invents is dropped rather than shown. If nothing
- * supports an answer, the tutor says so.
+ * The model searches for its own evidence: it is seeded with one ordinary
+ * retrieval and given a toolkit it can call to look further, iterating until it
+ * has enough or gives up. Both guarantees survive that.
+ *
+ * Entitlements are applied inside every tool rather than once here, so a model
+ * choosing its own queries cannot reach material the caller may not read. And
+ * citations are validated against the union of everything the tools actually
+ * returned, so a reference the model invents is dropped no matter which step it
+ * claims found it. If nothing supports an answer, the tutor still says so.
+ *
+ * `tutorTools.ts` holds the toolkit and the budget that bounds it.
  */
 import type { Citation, Principal, TutorMessage, UserProfile } from '@edfirst/core';
-import {
-  boundContext, newId, retrievalConfig, retrieve, toCitation, validateCitations,
-} from '@edfirst/core';
+import { agentEvidence, boundContext, newId, toCitation, validateCitations } from '@edfirst/core';
 import { repositories } from '../repos/index.js';
 import { providers } from './providers.js';
-import { readableCourses } from './access.js';
+import { asEvidence, buildToolkit, toolkitScope } from './tutorTools.js';
 import { recordActivity } from './gamification.js';
 
 export interface AskInput {
@@ -85,44 +90,29 @@ export async function ask(input: AskInput): Promise<AskResult> {
   const embedded = await p.embeddings.embed([input.question]);
   const questionEmbedding = embedded.vectors[0] ?? [];
 
-  const courseIds = await readableCourses(input.principal);
-  const chunks = input.lectureId
-    ? await repos.listChunks(input.lectureId)
-    : (await Promise.all(courseIds.map(async (courseId) => {
-        const lectures = await repos.listLectures(courseId);
-        const perLecture = await Promise.all(lectures.map((l) => repos.listChunks(l.lectureId)));
-        return perLecture.flat();
-      }))).flat();
-
-  const scored = boundContext(
-    retrieve({
-      queryEmbedding: questionEmbedding,
-      query: input.question,
-      chunks,
-      scope: { userId: input.principal.userId, courseIds, lectureId: input.lectureId },
-      topK: retrievalConfig.topK,
-    }),
-  );
-
-  const generated = await p.generation.answer({
+  // The toolkit is bound to this caller's entitlements and enforces them inside
+  // every tool, because the model chooses its own queries from here on.
+  const { toolkit, seed, trace } = await buildToolkit({
+    scope: await toolkitScope(input.principal, input.lectureId),
     question: input.question,
-    history,
-    evidence: scored.map((s) => ({
-      chunkId: s.chunk.chunkId,
-      content: s.chunk.content,
-      sourceType: s.chunk.sourceType,
-      page: s.chunk.page,
-      timeStartSec: s.chunk.timeStartSec,
-    })),
-    language,
+    questionEmbedding,
   });
 
-  // Only chunks that were genuinely retrieved may be cited.
+  const generated = await p.generation.answerWithTools({
+    question: input.question,
+    history,
+    seed: asEvidence(boundContext(seed)),
+    language,
+  }, toolkit);
+
+  // Validated against everything the tools actually returned across every step,
+  // so a multi-step search cannot widen what may be cited.
+  const gathered = agentEvidence(trace());
   const citations: Citation[] = generated.insufficientEvidence
     ? []
     : generated.citedChunkIds.length
-      ? validateCitations(generated.citedChunkIds, scored)
-      : scored.slice(0, 2).map((s) => toCitation(s.chunk));
+      ? validateCitations(generated.citedChunkIds, gathered)
+      : gathered.slice(0, 2).map((s) => toCitation(s.chunk));
 
   const question: TutorMessage = {
     messageId: newId('msg'), conversationId, role: 'user', content: input.question,
@@ -133,6 +123,7 @@ export async function ask(input: AskInput): Promise<AskResult> {
     content: generated.answer,
     citations,
     insufficientEvidence: generated.insufficientEvidence,
+    steps: trace().steps,
     language,
     origin: generated.origin,
     createdAt: new Date(Date.now() + 1).toISOString(),

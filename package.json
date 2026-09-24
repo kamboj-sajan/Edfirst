@@ -2,28 +2,30 @@
   "name": "edfirst",
   "private": true,
   "version": "1.0.0",
-  "description": "EdFirst — Learn smarter. Stay accountable. An AI-assisted learning platform with source-grounded tutoring, generated notes and quizzes, and blockchain learning commitments.",
-  "license": "MIT",
-  "engines": { "node": ">=20.11" },
+  "author": "Sajan Kamboj",
+  "description": "EdFirst \u2014 Learn smarter. Stay accountable. An AI-assisted learning platform with source-grounded tutoring, generated notes and quizzes, and blockchain learning commitments.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "workspaces": [
     "packages/core",
     "packages/providers-demo",
-    "packages/providers-aws",
+    "packages/providers-selfhost",
     "apps/api",
     "apps/web"
   ],
   "scripts": {
-    "build:core": "npm run build -w @edfirst/core && npm run build -w @edfirst/providers-demo && npm run build -w @edfirst/providers-aws",
+    "build:core": "npm run build -w @edfirst/core && npm run build -w @edfirst/providers-demo && npm run build -w @edfirst/providers-selfhost",
     "build:api": "npm run build -w @edfirst/api",
     "build:web": "npm run build -w @edfirst/web",
     "build": "npm run build:core && npm run build:api && npm run build:web",
-    "typecheck": "npm run typecheck -w @edfirst/core && npm run typecheck -w @edfirst/providers-demo && npm run typecheck -w @edfirst/providers-aws && npm run typecheck -w @edfirst/api && npm run typecheck -w @edfirst/web",
-    "seed": "npm run seed -w @edfirst/api",
+    "typecheck": "npm run typecheck -w @edfirst/core && npm run typecheck -w @edfirst/providers-demo && npm run typecheck -w @edfirst/providers-selfhost && npm run typecheck -w @edfirst/api && npm run typecheck -w @edfirst/web",
+    "seed": "npm run build:core && npm run build:api && npm run seed -w @edfirst/api",
     "dev:api": "npm run dev -w @edfirst/api",
     "dev:web": "npm run dev -w @edfirst/web",
     "dev": "node scripts/dev.mjs",
     "start": "node scripts/start.mjs",
-    "test": "npm run build:core && npm run test -w @edfirst/core && npm run test -w @edfirst/api",
+    "test": "npm run build:core && npm run build:api && npm run test -w @edfirst/core && npm run test -w @edfirst/api",
     "test:e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {

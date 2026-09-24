@@ -7,6 +7,9 @@ import { gradeAttempt, gradeShortAnswer, redactQuiz } from '../domain/grading.js
 import { validateQuestions } from '../domain/quizValidation.js';
 import { buildSnapshot, viewFor } from '../domain/leaderboard.js';
 import { applyAccessFilter, retrieve, validateCitations } from '../domain/retrieval.js';
+import {
+  agentEvidence, emptyTrace, evaluateStep, recordStep, stepsUsed, toolCallKey,
+} from '../domain/agentLoop.js';
 import { evaluateCompletion } from '../domain/completion.js';
 import { buildHeatmap, hotspots } from '../domain/heatmap.js';
 import { clusterQuestions } from '../domain/confusion.js';
@@ -275,6 +278,96 @@ describe('retrieval respects access scope', () => {
     const citations = validateCitations(['real', 'hallucinated', 'real'], retrieved);
     assert.equal(citations.length, 1);
     assert.equal(citations[0]!.chunkId, 'real');
+  });
+});
+
+/* ------------------------------------------------------- agentic tutor */
+
+describe('the tutor’s search budget terminates without the model’s help', () => {
+  const chunk = (id: string, content = 'material'): Chunk => ({
+    chunkId: id, courseId: 'c1', lectureId: 'lec1', accessScope: 'course:c1', sourceType: 'text',
+    content, embedding: [1, 0, 0], embeddingVersion: 'v1', processingVersion: 1, page: 1,
+  });
+  const found = (id: string, score = 0.5, content = 'material') => ({ chunk: chunk(id, content), score });
+  const budget = { maxSteps: 3, maxEvidenceChars: 10_000 };
+
+  test('a step beyond the budget is refused', () => {
+    let trace = emptyTrace();
+    for (const q of ['one', 'two', 'three']) {
+      trace = recordStep(trace, { tool: 'search_chunks', args: { query: q }, chunks: [found(q)], durationMs: 1 });
+    }
+    assert.equal(stepsUsed(trace), 3);
+    assert.deepEqual(
+      evaluateStep(trace, 'search_chunks', { query: 'four' }, budget),
+      { run: false, reason: 'budget-exhausted' },
+    );
+  });
+
+  test('the same search twice is refused, and costs no budget', () => {
+    let trace = recordStep(emptyTrace(), {
+      tool: 'search_chunks', args: { query: 'box plot' }, chunks: [found('a')], durationMs: 1,
+    });
+    // Same query, different spacing and case: still the same search.
+    const decision = evaluateStep(trace, 'search_chunks', { query: 'Box  Plot' }, budget);
+    assert.deepEqual(decision, { run: false, reason: 'duplicate' });
+
+    trace = recordStep(trace, {
+      tool: 'search_chunks', args: { query: 'Box  Plot' }, chunks: [], durationMs: 0, skipped: 'duplicate',
+    });
+    // A refusal is recorded for the trace but does not spend a step.
+    assert.equal(stepsUsed(trace), 1);
+    assert.equal(trace.steps.length, 2);
+    assert.deepEqual(evaluateStep(trace, 'search_chunks', { query: 'whiskers' }, budget), { run: true });
+  });
+
+  test('the same id from two searches is one piece of evidence, at its best score', () => {
+    let trace = recordStep(emptyTrace(), {
+      tool: 'search_chunks', args: { query: 'spread' }, chunks: [found('shared', 0.4)], durationMs: 1,
+    });
+    trace = recordStep(trace, {
+      tool: 'search_chunks', args: { query: 'range' }, chunks: [found('shared', 0.9), found('other', 0.2)], durationMs: 1,
+    });
+    assert.deepEqual(trace.gathered.map((g) => g.chunk.chunkId), ['shared', 'other']);
+    assert.equal(trace.gathered[0]!.score, 0.9);
+  });
+
+  test('a citation is validated against everything the tools returned, and nothing else', () => {
+    let trace = recordStep(emptyTrace(), {
+      tool: 'search_chunks', args: { query: 'median' }, chunks: [found('step1')], durationMs: 1,
+    });
+    trace = recordStep(trace, {
+      tool: 'fetch_page', args: { lectureId: 'lec1', page: 2 }, chunks: [found('step2')], durationMs: 1,
+    });
+
+    const cited = validateCitations(['step2', 'step1', 'never-returned'], agentEvidence(trace));
+    assert.deepEqual(cited.map((c) => c.chunkId).sort(), ['step1', 'step2']);
+  });
+
+  test('gathered evidence is still trimmed to the character budget', () => {
+    let trace = emptyTrace();
+    trace = recordStep(trace, {
+      tool: 'search_chunks',
+      args: { query: 'long' },
+      chunks: [found('big', 0.9, 'x'.repeat(400)), found('spill', 0.1, 'y'.repeat(400))],
+      durationMs: 1,
+    });
+    assert.deepEqual(agentEvidence(trace, 500).map((e) => e.chunk.chunkId), ['big']);
+  });
+
+  test('a refused step is visible in the trace, so a stalled search is explainable', () => {
+    const trace = recordStep(emptyTrace(), {
+      tool: 'search_chunks', args: { query: 'again' }, chunks: [], durationMs: 0, skipped: 'budget-exhausted',
+    });
+    assert.equal(trace.steps[0]!.skipped, 'budget-exhausted');
+    assert.equal(trace.steps[0]!.returned, 0);
+    assert.deepEqual(trace.steps[0]!.chunkIds, []);
+  });
+
+  test('a call key does not collide across tools', () => {
+    assert.notEqual(
+      toolCallKey('fetch_page', { lectureId: 'lec1', page: 1 }),
+      toolCallKey('search_chunks', { lectureId: 'lec1', page: 1 }),
+    );
   });
 });
 

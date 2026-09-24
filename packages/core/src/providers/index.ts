@@ -3,7 +3,7 @@
  *
  * Every external integration is reached through one of these. Two complete
  * implementations exist: `@edfirst/providers-demo` (deterministic, no
- * credentials) and `@edfirst/providers-aws` (real services). Application code
+ * credentials) and `@edfirst/providers-selfhost` (real services). Application code
  * depends only on the interface, so a single integration can be swapped or
  * disabled without touching a route.
  *
@@ -15,6 +15,41 @@ import type {
   ProviderOrigin, Question, SourceRef, StructuredTable, TranscriptSegment,
   VisualAnalysis,
 } from '../types.js';
+
+/* ------------------------------------------------------------ tutor tools */
+
+/** Evidence as the model sees it: no embedding, and no access scope. */
+export interface TutorEvidence {
+  chunkId: string;
+  /** Needed so the model can aim `fetch_page` and `fetch_transcript` somewhere. */
+  lectureId: string;
+  content: string;
+  sourceType: Chunk['sourceType'];
+  page?: number;
+  timeStartSec?: number;
+}
+
+export interface TutorToolResult {
+  evidence: TutorEvidence[];
+  /** Shown to the model when a call returns nothing, so it can change tack. */
+  note?: string;
+}
+
+/**
+ * The tools the tutor may call while looking for evidence.
+ *
+ * Every implementation is bound to one caller's entitlements when it is
+ * constructed, and applies them inside each method. None of these takes a user
+ * id: the model chooses *what* to look for and can never widen *what it may
+ * see*. That is the whole reason the filter lives here rather than in the
+ * caller — an agent that picks its own queries would otherwise be a way around
+ * access control.
+ */
+export interface TutorToolkit {
+  search(args: { query: string; limit?: number }): Promise<TutorToolResult>;
+  page(args: { lectureId: string; page: number }): Promise<TutorToolResult>;
+  transcript(args: { lectureId: string; startSec: number; endSec: number }): Promise<TutorToolResult>;
+}
 
 /* ---------------------------------------------------------------- storage */
 
@@ -115,9 +150,31 @@ export interface GenerationProvider {
   answer(input: {
     question: string;
     history: { role: 'user' | 'assistant'; content: string }[];
-    evidence: { chunkId: string; content: string; sourceType: Chunk['sourceType']; page?: number; timeStartSec?: number }[];
+    evidence: TutorEvidence[];
     language: LanguageCode;
   }): Promise<{ answer: string; citedChunkIds: string[]; insufficientEvidence: boolean; origin: ProviderOrigin }>;
+
+  /**
+   * Answers by searching for its own evidence, iterating until it has enough
+   * or gives up.
+   *
+   * The caller supplies `seed` — the result of one ordinary retrieval — so the
+   * common case costs no extra round trip, and a toolkit the model may call to
+   * look further. The budget is enforced by the toolkit, not by the
+   * implementation: calls beyond it simply return nothing, so an implementation
+   * that ignores the limit cannot exceed it.
+   *
+   * The step trace is recorded by the toolkit for the same reason, which is why
+   * it is absent from this return type.
+   */
+  answerWithTools(input: {
+    question: string;
+    history: { role: 'user' | 'assistant'; content: string }[];
+    seed: TutorEvidence[];
+    language: LanguageCode;
+  }, toolkit: TutorToolkit): Promise<{
+    answer: string; citedChunkIds: string[]; insufficientEvidence: boolean; origin: ProviderOrigin;
+  }>;
 
   /** Summary + proposed clarification for a cluster of similar questions. */
   summariseConfusion(input: { questions: string[]; lectureTitle: string; evidence: string[] }):

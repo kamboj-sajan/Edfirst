@@ -40,7 +40,7 @@ answers, tokens, email addresses and recording keys by construction.
 | Data | Why | Retained |
 |---|---|---|
 | Email, name | Identity, notification | Until the account is deleted |
-| Password hash | Local auth only (scrypt); Cognito holds it in connected mode | Until deleted |
+| Password hash | Local auth only (scrypt); the OIDC issuer holds it in connected mode | Until deleted |
 | Timezone | Streaks and reminders in your own day | Until deleted |
 | Language, reminder time, leaderboard visibility | Preferences | Until deleted |
 | Wallet address | Optional. Only for commitments. | Until you unlink it |
@@ -166,10 +166,9 @@ that timestamp and, for each:
 
 The consent record and the signals survive. The media does not.
 
-**DynamoDB TTL is a backstop, not the mechanism.** TTL deletion is asynchronous
-and can lag by days, which is not a retention guarantee — and it would not touch
-the S3 objects at all, which are the part that matters. The job does the real
-deletion; TTL catches anything the job somehow missed.
+**`ttl` is a backstop, not the mechanism.** Expiring a row hides it from reads
+but does not touch the stored media, which is the part that matters. The job
+does the real deletion; the sweep catches anything the job somehow missed.
 
 Administrators can run it immediately with `POST /v1/admin/retention/run`, which
 is also how you verify the schedule is working rather than assuming it.

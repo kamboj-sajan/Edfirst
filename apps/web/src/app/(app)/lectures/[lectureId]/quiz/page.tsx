@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import {
   useGoals, useLecture, useQuizMeta, useSaveAttempt, useStartAttempt, useSubmitAttempt,

@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+**/.next
+.edfirst-data
+.e2e
+.git
+.env
+.env.*
+!.env.example
+contracts
+docs
+seed/assets

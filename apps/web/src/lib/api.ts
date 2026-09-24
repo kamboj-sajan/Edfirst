@@ -60,8 +60,44 @@ export const apiBase = (): string => {
   return '/api';
 };
 
+/**
+ * The bearer token for this request.
+ *
+ * When an external issuer owns the session, its token is short-lived and
+ * refreshed on demand, so it has to be read per request rather than cached in
+ * `localStorage` — a stored copy goes stale within minutes and every call
+ * starts failing with a 401 that looks like a broken session. Local auth still
+ * uses the stored token, which is why both paths live here.
+ */
+async function sessionToken(): Promise<string | undefined> {
+  if (typeof window !== 'undefined') {
+    const clerk = (window as unknown as {
+      Clerk?: { session?: { getToken(): Promise<string | null> } };
+    }).Clerk;
+
+    // Once the issuer's script is present it owns the session outright. Do NOT
+    // fall back to the stored token here: the only thing that can be in there
+    // is a local-auth token from a previous demo-mode session, and it is
+    // signed with a symmetric key. Sending it makes the API try to verify an
+    // HS256 token against the issuer's JWKS, which fails with `Unsupported
+    // "alg" value for a JSON Web Key Set` — an error that reads like a broken
+    // Clerk setup and has nothing to do with Clerk.
+    if (clerk) {
+      if (!clerk.session) return undefined;
+      try {
+        return (await clerk.session.getToken()) ?? undefined;
+      } catch {
+        // A failed refresh is an unauthenticated request, which the API
+        // answers with a 401 the interface already handles.
+        return undefined;
+      }
+    }
+  }
+  return tokenStore.get();
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const token = tokenStore.get();
+  const token = await sessionToken();
   const headers: Record<string, string> = { accept: 'application/json' };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token) headers.authorization = `Bearer ${token}`;

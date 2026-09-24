@@ -1,5 +1,11 @@
 /**
- * Amazon S3 storage with presigned upload and download URLs.
+ * Object storage on any S3-compatible endpoint, with presigned upload and
+ * download URLs.
+ *
+ * The S3 *protocol* is what this speaks, not the Amazon service: Cloudflare
+ * R2, MinIO and Backblaze B2 all implement it, and presigning is part of the
+ * protocol rather than of AWS. This is what lets the bundle deploy to a host
+ * with an ephemeral filesystem without taking on a cloud provider.
  *
  * Credentials never reach the browser: the client receives a presigned URL
  * scoped to one key, one content type and a short expiry.
@@ -11,12 +17,44 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { ProviderOrigin, SignedUpload, StorageProvider } from '@edfirst/core';
 
-const origin: ProviderOrigin = { mode: 'connected', provider: 'amazon-s3' };
-
-export interface S3Options { bucket: string; region: string; client?: S3Client }
+export interface S3Options {
+  bucket: string;
+  region: string;
+  client?: S3Client;
+  /**
+   * Custom endpoint for an S3-compatible store — Cloudflare R2, MinIO,
+   * Backblaze B2. Presigning is part of the S3 protocol rather than of AWS, so
+   * the signed-URL path is identical; only the host changes.
+   */
+  endpoint?: string;
+  /**
+   * Explicit credentials. Left unset, the SDK's default chain applies, which
+   * is what you want on AWS and never works off it.
+   */
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  /**
+   * Path-style addressing (`host/bucket/key`). Required by MinIO and safe on
+   * R2; AWS itself prefers virtual-hosted style, so this defaults on only when
+   * a custom endpoint is set.
+   */
+  forcePathStyle?: boolean;
+}
 
 export function createS3StorageProvider(opts: S3Options): StorageProvider {
-  const client = opts.client ?? new S3Client({ region: opts.region });
+  const origin: ProviderOrigin = {
+    mode: 'connected',
+    provider: opts.endpoint ? 's3-compatible' : 'amazon-s3',
+  };
+
+  const client = opts.client ?? new S3Client({
+    region: opts.region,
+    ...(opts.endpoint ? { endpoint: opts.endpoint } : {}),
+    ...(opts.endpoint ? { forcePathStyle: opts.forcePathStyle ?? true } : {}),
+    ...(opts.accessKeyId && opts.secretAccessKey
+      ? { credentials: { accessKeyId: opts.accessKeyId, secretAccessKey: opts.secretAccessKey } }
+      : {}),
+  });
 
   return {
     async createUploadUrl({ key, contentType, maxBytes, ttlSec }): Promise<SignedUpload> {

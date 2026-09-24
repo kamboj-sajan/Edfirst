@@ -12,7 +12,7 @@ import { formatTimestamp, stageLabel, statusTone } from '@/lib/format';
 import type { SourceRef } from '@/lib/types';
 import { PageHeader } from '@/components/shell';
 import {
-  Badge, Button, Card, ErrorNote, LoadingPanel, Tab, TabList, TabPanel, Tabs, useToast,
+  Badge, Card, ErrorNote, LoadingPanel, Tab, TabList, TabPanel, Tabs, useToast,
 } from '@/components/ui';
 import { PdfViewer, TextLectureViewer, VideoPlayer, type SourceHandle } from '@/components/viewers';
 import {
@@ -133,7 +133,6 @@ function Workspace() {
             lectureId={lectureId}
             onNavigate={navigate}
             clarifications={clarifications}
-            editable={isInstructor}
           />
         </TabPanel>
         <TabPanel value="quiz">

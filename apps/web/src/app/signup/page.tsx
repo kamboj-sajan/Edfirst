@@ -6,8 +6,10 @@ import { useState } from 'react';
 import { useSignUp } from '@/lib/hooks';
 import { Button, Callout, Card, Field, Input, Select } from '@/components/ui';
 import { Wordmark } from '@/components/shell';
+import { IssuerSignUp, useAuthMode } from '@/components/auth-provider';
 
 export default function SignUpPage() {
+  const authMode = useAuthMode();
   const router = useRouter();
   const signUp = useSignUp();
 
@@ -17,6 +19,10 @@ export default function SignUpPage() {
   const [role, setRole] = useState('student');
 
   const tooShort = password.length > 0 && password.length < 10;
+
+  // The issuer owns account creation when one is configured; this form has
+  // nowhere to send a password.
+  if (authMode.kind === 'oidc') return <IssuerSignUp next="/onboarding" />;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

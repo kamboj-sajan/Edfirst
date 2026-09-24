@@ -1,37 +1,37 @@
 {
   "name": "@edfirst/api",
   "version": "1.0.0",
+  "author": "Sajan Kamboj",
   "private": true,
-  "description": "EdFirst application API. Runs as a local HTTP server or behind API Gateway on AWS Lambda.",
+  "description": "EdFirst application API. Runs as a local HTTP server or in a container.",
   "type": "module",
   "main": "./dist/server.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev": "node --watch dist/server.js",
-    "start": "node dist/server.js",
-    "seed": "node dist/seed.js",
-    "jobs": "node dist/jobs.js",
+    "dev": "node --env-file-if-exists=../../.env --watch dist/server.js",
+    "start": "node --env-file-if-exists=../../.env dist/server.js",
+    "seed": "node --env-file-if-exists=../../.env dist/seed.js",
+    "jobs": "node --env-file-if-exists=../../.env dist/jobs.js",
     "test": "node --test \"dist/__tests__/**/*.test.js\""
   },
   "dependencies": {
     "@edfirst/core": "1.0.0",
     "@edfirst/providers-demo": "1.0.0",
-    "@edfirst/providers-aws": "1.0.0",
-    "express": "5.2.1",
+    "@edfirst/providers-selfhost": "1.0.0",
     "cookie-parser": "1.4.7",
     "cors": "2.8.5",
+    "express": "5.2.1",
     "jose": "6.1.0",
-    "zod": "4.6.5",
-    "@aws-sdk/client-dynamodb": "^3.700.0",
-    "@aws-sdk/lib-dynamodb": "^3.700.0",
-    "serverless-http": "3.2.0"
+    "pg": "^8.23.0",
+    "zod": "4.6.5"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "@types/node": "22.19.0",
-    "@types/express": "5.0.0",
+    "@types/cookie-parser": "1.4.7",
     "@types/cors": "2.8.17",
-    "@types/cookie-parser": "1.4.7"
+    "@types/express": "5.0.0",
+    "@types/node": "22.19.0",
+    "@types/pg": "^8.23.1",
+    "typescript": "5.9.3"
   }
 }

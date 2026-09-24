@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useCourses, useEnroll, useMe } from '@/lib/hooks';
-import { formatDate, relativeTime, statusTone } from '@/lib/format';
+import { relativeTime } from '@/lib/format';
 import { PageHeader } from '@/components/shell';
 import {
   Badge, Button, Card, EmptyState, ErrorNote, Input, LoadingPanel, ProgressBar,

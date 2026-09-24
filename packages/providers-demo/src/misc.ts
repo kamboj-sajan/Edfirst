@@ -69,8 +69,8 @@ export function createDemoTranslationProvider(): TranslationProvider {
         out = out.replace(new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), replacement);
       }
       const marker = to === 'hi'
-        ? '⚠️ डेमो मोड: केवल शब्दावली लागू की गई है, पूर्ण अनुवाद के लिए Amazon Translate कनेक्ट करें।'
-        : `⚠️ Demo mode: glossary applied only. Connect Amazon Translate for a full ${to} translation.`;
+        ? '⚠️ डेमो मोड: केवल शब्दावली लागू की गई है; पूर्ण अनुवाद के लिए कनेक्टेड मोड का उपयोग करें।'
+        : `⚠️ Demo mode: glossary applied only. Use connected mode for a full ${to} translation.`;
       return { text: `${marker}\n\n${out}`, origin };
     },
   };
@@ -189,7 +189,7 @@ export function createDemoNotificationProvider(
 /**
  * In-process vector index. Brute-force cosine over the chunk set, with the
  * access filter applied before ranking — the same ordering guarantee the
- * OpenSearch-backed provider gives.
+ * pgvector-backed provider gives.
  */
 export function createDemoVectorIndex(load: () => Promise<Chunk[]>): VectorIndexProvider {
   return {

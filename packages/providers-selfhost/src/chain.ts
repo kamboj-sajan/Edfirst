@@ -39,6 +39,37 @@ export interface EduChainOptions {
   confirmations?: number;
 }
 
+/**
+ * Stands in when no staking contract address is configured.
+ *
+ * Leaving `EDFIRST_STAKING_CONTRACT_ADDRESS` empty is documented as hiding
+ * staking entirely rather than offering a feature that cannot work, and
+ * `publicConfig().chain.enabled` is false in that case, so the interface never
+ * offers it. Before this existed the bundle threw while being *constructed*,
+ * which took the whole application down at startup over an optional feature —
+ * the opposite of hiding it.
+ *
+ * Nothing should reach these methods. If something does, it fails loudly and
+ * names the missing variable rather than quietly pretending to settle.
+ */
+export function createUnconfiguredChainProvider(opts: EduChainOptions): ChainProvider {
+  const refuse = (): never => {
+    throw new ProviderNotConfiguredError('EDU Chain staking', ['EDFIRST_STAKING_CONTRACT_ADDRESS']);
+  };
+
+  return {
+    chainId: opts.chainId,
+    contractAddress: '',
+    async verifyWalletSignature({ address, message, signature }) {
+      // Signature recovery needs no contract, so wallet linking still works.
+      return verifyPersonalSignature(address, message, signature);
+    },
+    async getTransaction() { return refuse(); },
+    async readGoal() { return refuse(); },
+    async settle() { return refuse(); },
+  };
+}
+
 export function createEduChainProvider(opts: EduChainOptions): ChainProvider {
   if (!opts.contractAddress) {
     throw new ProviderNotConfiguredError('EDU Chain staking', ['EDFIRST_STAKING_CONTRACT_ADDRESS']);

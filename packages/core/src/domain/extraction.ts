@@ -3,7 +3,7 @@
  * the pipeline consumes.
  *
  * The important step is removing table content from the flowing page text.
- * Both Textract (LINE blocks) and the local pdf.js extractor report a table's
+ * Both a hosted OCR service (line blocks) and the local pdf.js extractor report a table's
  * cells twice: once as structure and once as loose text. Left in, those rows
  * dominate keyword statistics and end up quoted as prose in the notes. The
  * table is kept — as a table.

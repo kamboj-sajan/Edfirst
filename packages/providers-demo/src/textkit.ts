@@ -12,7 +12,13 @@ const ABBREV = /\b(?:e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|Prof|Fig|approx|no)\.$/i;
 
 export function splitSentences(text: string): Sentence[] {
   const out: Sentence[] = [];
-  const clean = text.replace(/\s+/g, ' ').trim();
+  // A markdown heading is structure, not prose. It carries no terminating
+  // punctuation, so leaving it in glues it onto the sentence that follows, and
+  // the pair then surfaces verbatim in a note's overview, its takeaways and an
+  // extractive tutor answer ("## Spread The range is…"). Dropping it here fixes
+  // every sentence-level reader at once; word frequency still sees the heading,
+  // because `contentWords` reads the original text.
+  const clean = text.replace(/^[ \t]{0,3}#{1,6}[ \t]+.*$/gm, '').replace(/\s+/g, ' ').trim();
   if (!clean) return out;
   let start = 0;
   for (let i = 0; i < clean.length; i++) {
@@ -190,6 +196,11 @@ export function detectHeadings(pageText: string): { line: string; index: number;
   const out: { line: string; index: number; level: 1 | 2 }[] = [];
   const lines = pageText.split(/\n/);
   lines.forEach((raw, index) => {
+    // A pasted-text lecture is still routed through the page-based path when it
+    // has a page number, and its "## Heading" lines match none of the signals
+    // below — so the marker would stay inline in the section body.
+    const markdown = raw.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/);
+    if (markdown) { out.push({ line: markdown[1]!, index, level: 1 }); return; }
     const line = raw.trim();
     if (line.length < 3 || line.length > 80) return;
     if (/[.!?;]$/.test(line)) return;

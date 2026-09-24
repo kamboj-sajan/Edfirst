@@ -7,7 +7,7 @@
  * same definitions with nothing shipped.
  */
 export type {
-  Achievement, Annotation, Attempt, AttemptResponse, AudioAsset, ChainTransaction,
+  Achievement, AgentStep, Annotation, Attempt, AttemptResponse, AudioAsset, ChainTransaction,
   Chunk, Citation, Clarification, ConfusionCluster, Course, EngagementEvent,
   EngagementEventType, Enrollment, Goal, GoalTerms, HeatmapBucket, IntegritySignal,
   LanguageCode, LeaderboardEntry, LeaderboardSnapshot, Lecture, LectureHeatmap,
@@ -19,7 +19,7 @@ export type {
 } from '@edfirst/core';
 
 import type {
-  Attempt, Citation, Course, Goal, HeatmapBucket, Lecture, LectureHeatmap,
+  Attempt, Course, Goal, HeatmapBucket, Lecture, LectureHeatmap,
   LectureProgress, Notification, ProcessingJob, Question, SourceRef, TutorMessage,
   UserProfile,
 } from '@edfirst/core';
@@ -29,6 +29,8 @@ export interface PublicConfig {
   productName: string;
   tagline: string;
   mode: 'demo' | 'connected';
+  /** Which sign-in the server expects, and the issuer's public key if any. */
+  auth?: { provider: 'local' | 'oidc'; publishableKey?: string };
   languages: { code: string; label: string; nativeLabel: string }[];
   upload: {
     maxPdfBytes: number; maxVideoBytes: number;

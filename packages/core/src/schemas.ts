@@ -68,7 +68,25 @@ export const createCourseSchema = z.object({
   personal: z.boolean().default(false),
 });
 
-export const updateCourseSchema = createCourseSchema.partial();
+/**
+ * An update carries only the fields it changes.
+ *
+ * This cannot be `createCourseSchema.partial()`: `.partial()` makes a key
+ * optional but does not remove its `.default()`, so an absent key still parses
+ * to its default. The route spreads the parsed body over the stored course, so
+ * a PATCH that set only the proctoring policy also reset `visibility` to
+ * `private` — silently revoking access for every enrolled student — and emptied
+ * the description and tags.
+ */
+export const updateCourseSchema = z.object({
+  title: z.string().min(2).max(120).optional(),
+  description: z.string().max(2000).optional(),
+  visibility: visibilitySchema.optional(),
+  language: languageSchema.optional(),
+  proctoringPolicy: proctoringPolicySchema.optional(),
+  tags: z.array(z.string().min(1).max(30)).max(10).optional(),
+  personal: z.boolean().optional(),
+});
 
 export const enrollSchema = z.object({ courseId: z.string().min(3) });
 

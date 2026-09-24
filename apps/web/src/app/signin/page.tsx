@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useConfig, useSignIn } from '@/lib/hooks';
 import { Button, Callout, Card, Field, Input, LoadingPanel } from '@/components/ui';
 import { Wordmark } from '@/components/shell';
+import { IssuerSignIn, useAuthMode } from '@/components/auth-provider';
 
 const DEMO_ACCOUNTS = [
   { email: 'student@edfirst.demo', label: 'Asha Menon', role: 'Student', blurb: 'Progress, a live commitment, a five-day streak' },
@@ -24,12 +25,18 @@ function SignInForm() {
   const next = params.get('next') || '/dashboard';
   const demo = params.get('demo') === '1';
 
+  const authMode = useAuthMode();
+
   useEffect(() => {
     if (demo && config?.mode === 'demo') {
       setEmail('student@edfirst.demo');
       setPassword('LearnSmarter2026');
     }
   }, [demo, config?.mode]);
+
+  // With an external issuer there is no password for this application to
+  // check, so the built-in form below is not just unused — it cannot work.
+  if (authMode.kind === 'oidc') return <IssuerSignIn next={next} />;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

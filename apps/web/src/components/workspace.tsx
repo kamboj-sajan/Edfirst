@@ -15,7 +15,7 @@ import {
 } from '@/lib/hooks';
 import { formatDateTime, formatTimestamp, relativeTime, stageLabel } from '@/lib/format';
 import type {
-  Clarification, Notes, Outline, OutlineSection, ProcessingJob, SourceRef,
+  AgentStep, Clarification, Notes, Outline, OutlineSection, ProcessingJob, SourceRef,
   StructuredTable, TutorMessage, VisualAnalysis,
 } from '@/lib/types';
 import {
@@ -176,11 +176,10 @@ export function OutlinePanel({
 /* --------------------------------------------------------------- notes */
 
 export function NotesPanel({
-  notes, lectureId, onNavigate, clarifications, editable, onSave,
+  notes, lectureId, onNavigate, clarifications,
 }: {
   notes?: Notes; lectureId: string; onNavigate?: RefNavigator;
-  clarifications?: Clarification[]; editable?: boolean;
-  onSave?: (input: Record<string, unknown>) => void;
+  clarifications?: Clarification[];
 }) {
   const { data: config } = useConfig();
   const annotate = useAnnotate(lectureId);
@@ -250,7 +249,7 @@ export function NotesPanel({
               const result = await translate.mutateAsync({ kind: 'notes', lectureId, targetLanguage: target });
               setTranslated(result.payload as Notes);
               if (result.origin.mode === 'demo') {
-                toast('Demo translation applies the glossary only. Connect Amazon Translate for full text.', 'neutral');
+                toast('Demo translation applies the glossary only. Connected mode translates the full text.', 'neutral');
               }
             }}
           >
@@ -286,8 +285,8 @@ export function NotesPanel({
                   what={audioState.provider.includes('espeak') ? 'Local speech' : 'Placeholder audio'}
                   title={
                     audioState.provider.includes('espeak')
-                      ? 'Spoken locally by espeak-ng in demo mode, not by Amazon Polly.'
-                      : 'Demo mode produced a correctly-timed silent track. Connect Amazon Polly for narration.'
+                      ? 'Spoken locally by espeak-ng in demo mode.'
+                      : 'Demo mode produced a correctly-timed silent track. No narration voice is configured.'
                   }
                 />
               ) : null}
@@ -602,6 +601,60 @@ function VisualBlock({
 
 /* --------------------------------------------------------------- tutor */
 
+const TOOL_LABEL: Record<AgentStep['tool'], string> = {
+  search_chunks: 'Searched',
+  fetch_page: 'Read page',
+  fetch_transcript: 'Read transcript',
+};
+
+const SKIP_LABEL: Record<NonNullable<AgentStep['skipped']>, string> = {
+  duplicate: 'skipped — same search already run',
+  'budget-exhausted': 'skipped — no searches left',
+  'invalid-arguments': 'skipped — malformed request',
+};
+
+/** Describes one step in the words of what it looked for. */
+function stepSummary(step: AgentStep): string {
+  if (step.tool === 'search_chunks') return `“${String(step.args.query ?? '')}”`;
+  if (step.tool === 'fetch_page') return `page ${String(step.args.page ?? '?')}`;
+  return `${String(step.args.startSec ?? 0)}–${String(step.args.endSec ?? 0)}s`;
+}
+
+/**
+ * How the tutor found its answer.
+ *
+ * Collapsed by default: the answer is the point, and the search is what you
+ * open when you want to know why the answer says what it does — or why it says
+ * the material does not cover something.
+ */
+function SearchTrace({ steps }: { steps: AgentStep[] }) {
+  const ran = steps.filter((s) => !s.skipped);
+  const found = new Set(ran.flatMap((s) => s.chunkIds)).size;
+
+  return (
+    <details className="mt-2.5 border-t border-[var(--line)] pt-2">
+      <summary className="cursor-pointer text-[11px] font-medium text-[var(--ink-3)] hover:text-[var(--ink-2)]">
+        How this was searched · {ran.length} {ran.length === 1 ? 'step' : 'steps'}, {found} passage
+        {found === 1 ? '' : 's'}
+      </summary>
+      <ol className="mt-1.5 space-y-1">
+        {steps.map((step) => (
+          <li key={step.step} className="flex gap-2 text-[11px] text-[var(--ink-3)]">
+            <span className="tabular-nums text-[var(--ink-4)]">{step.step}.</span>
+            <span className={cx('flex-1', step.skipped ? 'opacity-60' : '')}>
+              <span className="font-medium text-[var(--ink-2)]">{TOOL_LABEL[step.tool]}</span>{' '}
+              {stepSummary(step)}
+              {step.skipped
+                ? ` — ${SKIP_LABEL[step.skipped]}`
+                : ` — ${step.returned} passage${step.returned === 1 ? '' : 's'}`}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 export function TutorPanel({
   courseId, lectureId, onNavigate, compact,
 }: { courseId: string; lectureId?: string; onNavigate?: RefNavigator; compact?: boolean }) {
@@ -708,6 +761,8 @@ export function TutorPanel({
                     </div>
                   </div>
                 ) : null}
+
+                {message.steps?.length ? <SearchTrace steps={message.steps} /> : null}
 
                 {message.origin?.mode === 'demo' ? (
                   <div className="mt-2">

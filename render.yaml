@@ -1,0 +1,77 @@
+# Render blueprint for the API.
+#
+# The web client is not here — it deploys to Vercel, and the browser reaches
+# this service through a Next rewrite.
+#
+# Why a persistent service and not a serverless function: this process owns
+# five scheduled jobs (analytics, retention, streak reminders, goal deadlines,
+# expired-row sweep) that run on intervals inside it. On a serverless runtime
+# none of them ever fire, and proctoring recordings would never be deleted
+# under the retention policy.
+services:
+  - type: web
+    name: edfirst-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: EDFIRST_MODE
+        value: connected
+      - key: EDFIRST_STORE
+        value: postgres
+      - key: EDFIRST_INLINE_PROCESSING
+        value: "1"
+      - key: EDFIRST_AUTH_PROVIDER
+        value: oidc
+
+      # Generated once by Render and then held. Regenerating either of these
+      # signs everyone out and invalidates every outstanding object URL.
+      - key: EDFIRST_JWT_SECRET
+        generateValue: true
+      - key: EDFIRST_STORAGE_SIGNING_SECRET
+        generateValue: true
+
+      # Set these in the dashboard. They are secrets and must not be in git.
+      - key: DATABASE_URL
+        sync: false
+      - key: EDFIRST_GEMINI_API_KEY
+        sync: false
+      - key: EDFIRST_OIDC_ISSUER
+        sync: false
+      - key: EDFIRST_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: EDFIRST_ADMIN_EMAIL
+        sync: false
+
+      # Object storage. Required: this service has no persistent disk, so
+      # uploads written to the container filesystem are lost on every deploy
+      # while their database rows remain.
+      - key: EDFIRST_S3_BUCKET
+        sync: false
+      - key: EDFIRST_S3_ENDPOINT
+        sync: false
+      - key: EDFIRST_S3_ACCESS_KEY_ID
+        sync: false
+      - key: EDFIRST_S3_SECRET_ACCESS_KEY
+        sync: false
+
+      # Its own public URL, and the web origin, for CORS and for signing.
+      # Fill both in after the first deploy, once the URLs exist.
+      - key: EDFIRST_API_URL
+        sync: false
+      - key: EDFIRST_WEB_URL
+        sync: false
+      - key: EDFIRST_CORS_ORIGINS
+        sync: false
+
+      - key: EDFIRST_PROCTORING_LIVE
+        value: "true"
+      - key: EDFIRST_PROCTORING_POLICY_VERSION
+        value: 2026-01-v2
+
+      # Staking stays hidden until a contract address is set.
+      - key: EDFIRST_STAKING_CONTRACT_ADDRESS
+        sync: false
+      - key: EDFIRST_SETTLEMENT_PRIVATE_KEY
+        sync: false

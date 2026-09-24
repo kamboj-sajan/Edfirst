@@ -40,12 +40,12 @@ export function authRoutes(auth: AuthProvider): Router {
   };
 
   /**
-   * Local sign-up. In connected mode Cognito owns this flow and the endpoint
-   * refuses rather than creating a second, weaker account system.
+   * Local sign-up. In connected mode the OIDC issuer owns this flow and the
+   * endpoint refuses rather than creating a second, weaker account system.
    */
   router.post('/signup', rateLimit('default'), validate(signUpSchema), handler(async (req, res) => {
     if (auth.kind !== 'local') {
-      throw badRequest('This deployment uses Amazon Cognito. Sign up through the hosted sign-up flow.');
+      throw badRequest('This deployment signs up through its identity provider. Use the hosted sign-up flow.');
     }
     const settings = await repos.getPlatformSettings();
     if (!settings.registrationOpen) throw forbidden('Registration is currently closed.');
@@ -85,7 +85,7 @@ export function authRoutes(auth: AuthProvider): Router {
 
   router.post('/signin', rateLimit('default'), validate(signInSchema), handler(async (req, res) => {
     if (auth.kind !== 'local') {
-      throw badRequest('This deployment uses Amazon Cognito. Sign in through the hosted flow and send the token as a bearer header.');
+      throw badRequest('This deployment signs in through its identity provider. Complete the hosted flow and send the token as a bearer header.');
     }
     const input = body<import('zod').infer<typeof signInSchema>>(req);
     const credential = await repos.getCredential(input.email);

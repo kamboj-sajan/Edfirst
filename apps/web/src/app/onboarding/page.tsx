@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useConfig, useMe, useOnboarding } from '@/lib/hooks';
-import { Button, Callout, Card, Checkbox, Field, Input, LoadingPanel, Select } from '@/components/ui';
+import { Button, Callout, Card, Field, Input, LoadingPanel, Select } from '@/components/ui';
 import { Wordmark } from '@/components/shell';
 import { WalletPanel } from '@/components/wallet';
 

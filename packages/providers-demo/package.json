@@ -1,6 +1,7 @@
 {
   "name": "@edfirst/providers-demo",
   "version": "1.0.0",
+  "author": "Sajan Kamboj",
   "private": true,
   "description": "Deterministic demo providers for EdFirst. No cloud credentials, no network calls, identical output on every machine.",
   "type": "module",

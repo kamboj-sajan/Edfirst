@@ -3,7 +3,7 @@
 One table. Composite `pk` / `sk`, two global secondary indexes, TTL on `ttl`.
 The local file-backed store implements the same interface — conditional writes,
 optimistic versioning, cursor pagination — so what works in demo mode works
-against DynamoDB without a second code path.
+against Postgres without a second code path.
 
 Every key shape lives in one module, `apps/api/src/repos/keys.ts`. No route
 builds a key inline, which is why this document can claim to be complete.
@@ -30,12 +30,12 @@ Common attributes on every item:
 |---|---|
 | `entity` | Discriminator (`course`, `attempt`, `goal`, …). Also what the admin job listing scans on. |
 | `_v` | Optimistic version. `update()` re-reads and retries; a lost write fails rather than silently clobbering. |
-| `ttl` | Epoch seconds. DynamoDB deletes the item; the file store honours it on read so expiry behaves the same locally. |
+| `ttl` | Epoch seconds. Both stores honour it on read and a sweep deletes expired rows, so expiry behaves the same everywhere. |
 
-`ttl` is deliberately *not* how proctoring retention is enforced — DynamoDB's
-TTL deletion is asynchronous and can lag by days, which is not a retention
-guarantee. The scheduled retention job does the deletion, including the S3
-objects, and `ttl` is a backstop. See
+`ttl` is deliberately *not* how proctoring retention is enforced. Expiring a
+row on read does not delete the stored object, and the object is the part that
+matters. The scheduled retention job does the deletion, media included, and
+`ttl` is a backstop. See
 [PRIVACY-RETENTION.md](PRIVACY-RETENTION.md).
 
 ---
@@ -239,7 +239,7 @@ cannot be served, because it is not addressable by the new version. No
 invalidation logic to get wrong, no TTL to tune.
 
 Audio is keyed on note version, language *and* voice, so changing the configured
-Polly voice does not serve audio in the old one.
+voice does not serve audio in the old one.
 
 ### Operations
 
@@ -325,13 +325,14 @@ recompute if a course had a hundred thousand learners.
 ## Pagination
 
 `query()` takes `limit` and `cursor` and returns `{ items, cursor }`. The cursor
-is base64url — an opaque `LastEvaluatedKey` in DynamoDB, the last sort key in
-the file store. Callers never construct or parse one; an absent cursor means the
-end of the results, which is the only signal any caller needs.
+is base64url and opaque — the last sort key seen. Callers never construct or
+parse one; an absent cursor means the end of the results, which is the only
+signal any caller needs.
 
-Offset pagination is not offered, because DynamoDB cannot do it and pretending
-otherwise in the local store would let code be written that breaks on
-deployment.
+Offset pagination is not offered. Key-set pagination is what a single-table
+design can serve efficiently at any depth, and offering an offset the store
+would have to emulate by scanning would invite code that degrades quietly as
+the table grows.
 
 ---
 

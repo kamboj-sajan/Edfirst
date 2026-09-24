@@ -2,10 +2,10 @@
  * The document store interface.
  *
  * EdFirst uses a single-table design: one table, composite `pk`/`sk` keys and
- * two global secondary indexes. The shape is DynamoDB's, so the local
- * file-backed store and the deployed table behave identically — including
- * conditional writes, which is what makes points, progress and settlement
- * idempotent rather than merely "usually fine".
+ * two secondary indexes. Both implementations — the local file-backed store
+ * and Postgres — satisfy this same interface, including conditional writes,
+ * which is what makes points, progress and settlement idempotent rather than
+ * merely "usually fine".
  *
  * Key layout is documented in `docs/DATA-MODEL.md`.
  */
@@ -19,8 +19,9 @@ export interface StoredItem {
   gsi2sk?: string;
   /** Entity discriminator, useful for scans and the admin dashboard. */
   entity: string;
-  /** Epoch seconds. DynamoDB TTL deletes the item; the file store honours it
-   *  on read. Used for proctoring retention and short-lived nonces. */
+  /** Epoch seconds. Both stores honour it on read and the retention job
+   *  deletes expired rows. Used for proctoring retention and short-lived
+   *  nonces. */
   ttl?: number;
   [key: string]: unknown;
 }

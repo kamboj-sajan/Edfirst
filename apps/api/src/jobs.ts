@@ -1,9 +1,10 @@
 /**
  * Scheduled work.
  *
- * On AWS these run as EventBridge schedules against the handlers in
- * `lambda.ts`. Locally the same functions run on timers inside the server
- * process, so a local deployment behaves the same way without extra setup.
+ * These run on timers inside the server process, so there is no external
+ * scheduler to configure and a deployment behaves the same way as a local run.
+ * A container that is scaled to more than one instance would run them more
+ * than once; each is written to be idempotent for that reason.
  */
 import { analyticsConfig, effectiveStreak, leaderboardConfig, needsReminderToday, nextLocalMidnight } from '@edfirst/core';
 import { logger } from './logger.js';
@@ -12,6 +13,7 @@ import { recomputeCourse } from './services/analytics.js';
 import { recomputeConfusion } from './services/insights.js';
 import { rebuildLeaderboards } from './services/leaderboards.js';
 import { deleteExpiredRecordings } from './services/proctoring.js';
+import { PostgresDocumentStore } from './repos/postgresStore.js';
 import { notify } from './services/notifications.js';
 
 /**
@@ -112,11 +114,27 @@ const every = (minutes: number, name: string, fn: () => Promise<unknown>): void 
   timers.push(timer);
 };
 
+/**
+ * Deletes rows whose TTL has passed.
+ *
+ * Neither store expires rows on its own, so without this the short-lived
+ * records — wallet nonces, upload quotas — accumulate forever. Reads already
+ * ignore expired rows, so this is housekeeping rather than correctness.
+ */
+export async function sweepExpiredRows(): Promise<{ removed: number }> {
+  const store = repositories().store;
+  if (!(store instanceof PostgresDocumentStore)) return { removed: 0 };
+  const removed = await store.sweepExpired();
+  if (removed > 0) logger.info('expired rows swept', { removed });
+  return { removed };
+}
+
 /** Starts the in-process schedules used by a local run. */
 export function startScheduledJobs(): void {
   every(analyticsConfig.recomputeIntervalMinutes, 'analytics', recomputeAnalytics);
   every(leaderboardConfig.recomputeIntervalMinutes, 'leaderboards', () => rebuildLeaderboards([]));
   every(60, 'retention', deleteExpiredRecordings);
+  every(60, 'expired-rows', sweepExpiredRows);
   every(30, 'streak-reminders', sendStreakReminders);
   every(60, 'goal-deadlines', sendGoalDeadlineReminders);
   logger.info('scheduled jobs started', { jobs: timers.length });
@@ -133,6 +151,7 @@ if (process.argv[1]?.endsWith('jobs.js') && process.env.EDFIRST_RUN_JOBS_ONCE !=
     logger.info('running scheduled jobs once');
     logger.info('analytics', await recomputeAnalytics());
     logger.info('retention', await deleteExpiredRecordings());
+    logger.info('expired-rows', await sweepExpiredRows());
     logger.info('reminders', await sendStreakReminders());
     logger.info('deadlines', await sendGoalDeadlineReminders());
     process.exit(0);

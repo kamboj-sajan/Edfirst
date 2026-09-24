@@ -1,0 +1,29 @@
+# Local Postgres for development and for the store's contract tests.
+#
+# The image is pgvector's, not the stock postgres one, because retrieval needs
+# the `vector` extension and the stock image cannot create it.
+#
+#   docker compose up -d
+#   export DATABASE_URL=postgresql://edfirst:edfirst@localhost:5432/edfirst?sslmode=disable
+#
+# In deployment this is a hosted Postgres instead — Neon, Supabase, Railway,
+# RDS. Nothing in the application knows the difference; it is one URL.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: edfirst
+      POSTGRES_PASSWORD: edfirst
+      POSTGRES_DB: edfirst
+    ports:
+      - '5432:5432'
+    volumes:
+      - edfirst-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U edfirst -d edfirst']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  edfirst-pgdata:

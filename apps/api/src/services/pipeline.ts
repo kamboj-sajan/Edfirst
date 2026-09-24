@@ -424,7 +424,7 @@ export async function runPipeline(lectureId: string, opts: { onlyStage?: StageNa
   return job;
 }
 
-/** Fire-and-forget for the local server; Step Functions drives this on AWS. */
+/** Fire-and-forget: the pipeline runs in this process, on this server. */
 export function runPipelineInBackground(lectureId: string): void {
   void runPipeline(lectureId).catch((error) => {
     logger.error('pipeline crashed', { lectureId, reason: (error as Error).message });

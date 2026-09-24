@@ -21,7 +21,7 @@ export type RunMode = 'demo' | 'connected';
  *  result as a live one. */
 export interface ProviderOrigin {
   mode: RunMode;
-  /** Human readable provider name, e.g. "bedrock" or "demo-deterministic". */
+  /** Human readable provider name, e.g. "gemini" or "demo-deterministic". */
   provider: string;
   /** Model / service identifier actually used, when the provider exposes one. */
   model?: string;
@@ -440,6 +440,31 @@ export interface Citation {
   snippet: string;
 }
 
+/** The tools the tutor may call while it looks for evidence. */
+export type TutorToolName = 'search_chunks' | 'fetch_page' | 'fetch_transcript';
+
+/**
+ * One step of the tutor's search, recorded so an answer can be explained.
+ *
+ * The trace is produced by the guard that wraps the toolkit, never by the
+ * model or its provider. A provider therefore cannot report a search it did
+ * not perform, which is the only version of this record worth storing.
+ */
+export interface AgentStep {
+  /** 1-based, in the order the steps ran. */
+  step: number;
+  tool: TutorToolName;
+  /** The arguments the model chose, as it supplied them. */
+  args: Record<string, unknown>;
+  /** How many chunks the tool returned *after* entitlements were applied. */
+  returned: number;
+  /** Ids returned, so a citation can be traced back to the step that found it. */
+  chunkIds: string[];
+  durationMs: number;
+  /** Set when the call was refused rather than run. */
+  skipped?: 'duplicate' | 'budget-exhausted' | 'invalid-arguments';
+}
+
 export interface TutorMessage {
   messageId: string;
   conversationId: string;
@@ -448,6 +473,8 @@ export interface TutorMessage {
   citations?: Citation[];
   /** True when the tutor declined for lack of evidence in the material. */
   insufficientEvidence?: boolean;
+  /** How the answer was searched for. Present on agentic answers only. */
+  steps?: AgentStep[];
   language: LanguageCode;
   origin?: ProviderOrigin;
   createdAt: string;

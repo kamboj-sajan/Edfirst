@@ -1,6 +1,7 @@
 {
   "name": "@edfirst/core",
   "version": "1.0.0",
+  "author": "Sajan Kamboj",
   "private": true,
   "description": "EdFirst shared domain model, validation schemas, deterministic domain logic and provider interfaces.",
   "type": "module",

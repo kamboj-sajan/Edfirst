@@ -1,0 +1,76 @@
+# Runs what `docs/STATUS.md` claims, so the claim cannot quietly go stale.
+#
+# The step order matters: `npm run typecheck` resolves `@edfirst/core` through
+# its BUILT output, so a typecheck before `build:core` fails with "cannot find
+# module" rather than a real type error.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# A new push supersedes the run in progress for the same ref.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Types, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build core and provider packages
+        run: npm run build:core
+
+      - name: Typecheck all five packages
+        run: npm run typecheck
+
+      - name: Domain and API tests
+        run: npm test
+
+      - name: Build the web client
+        run: npm run build:web
+
+      # Demo mode needs no credentials, so CI can run the real pipeline end to
+      # end: extraction, chunking, embeddings, outline, notes, quiz validation,
+      # points and streaks. A generation change that produces an invalid quiz
+      # fails here rather than in a demo.
+      - name: Seed the sample course through the real pipeline
+        run: npm run seed
+        env:
+          EDFIRST_MODE: demo
+          EDFIRST_STORE: file
+          EDFIRST_DATA_DIR: ${{ runner.temp }}/edfirst-ci-data
+
+  contracts:
+    name: Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: contracts
+
+      - name: Hardhat tests
+        run: npm test
+        working-directory: contracts

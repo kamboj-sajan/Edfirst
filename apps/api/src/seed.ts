@@ -22,7 +22,6 @@ import {
   gradeAttempt, idempotencyKey, localDate, newId, proctoringConfig,
   proctoringDisclosure, sha256Hex,
 } from '@edfirst/core';
-import { embedText } from '@edfirst/providers-demo';
 import { config } from './config.js';
 import { logger } from './logger.js';
 import { FileDocumentStore, repositories } from './repos/index.js';

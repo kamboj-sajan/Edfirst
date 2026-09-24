@@ -1,15 +1,18 @@
 /**
  * Builds the provider bundle for the configured mode.
  *
- * Demo mode needs no credentials. Connected mode validates its configuration
- * as it constructs each provider, so a missing setting fails at startup with
- * the variable's name rather than deep inside a processing job.
+ * Demo mode needs no credentials. Connected mode is the self-hosted bundle —
+ * Postgres and pgvector, the Gemini API, S3-compatible or local objects — and
+ * it validates its configuration as it constructs each provider, so a missing
+ * setting fails at startup with the variable's name rather than deep inside a
+ * processing job.
  */
 import type { ProviderBundle } from '@edfirst/core';
+import { retrievalConfig } from '@edfirst/core';
 import { createDemoProviders } from '@edfirst/providers-demo';
-import { createAwsProviders } from '@edfirst/providers-aws';
+import { createSelfHostProviders } from '@edfirst/providers-selfhost';
 import { config } from '../config.js';
-import { repositories } from '../repos/index.js';
+import { PostgresDocumentStore, repositories } from '../repos/index.js';
 
 let bundle: ProviderBundle | undefined;
 
@@ -17,18 +20,43 @@ export function providers(): ProviderBundle {
   if (bundle) return bundle;
 
   if (config.mode === 'connected') {
-    bundle = createAwsProviders({
-      region: config.region,
-      bucket: config.bucket,
-      bedrock: config.bedrock,
-      openSearch: {
-        node: config.openSearch.node,
-        index: config.openSearch.index,
-        ...(config.openSearch.username
-          ? { auth: { username: config.openSearch.username, password: config.openSearch.password } }
-          : {}),
+    const store = repositories().store;
+    if (!(store instanceof PostgresDocumentStore)) {
+      throw new Error(
+        'Connected mode stores its retrieval index in the same Postgres database as the ' +
+        'document store. Set EDFIRST_STORE=postgres and provide DATABASE_URL.',
+      );
+    }
+
+    bundle = createSelfHostProviders({
+      dataDir: config.dataDir,
+      publicBaseUrl: config.publicApiUrl,
+      signingSecret: config.storageSigningSecret,
+      ...(config.s3Compatible.endpoint && config.bucket
+        ? {
+            objectStore: {
+              bucket: config.bucket,
+              endpoint: config.s3Compatible.endpoint,
+              region: config.region,
+              accessKeyId: config.s3Compatible.accessKeyId,
+              secretAccessKey: config.s3Compatible.secretAccessKey,
+              forcePathStyle: config.s3Compatible.forcePathStyle,
+            },
+          }
+        : {}),
+      gemini: {
+        apiKey: config.gemini.apiKey,
+        ...(config.gemini.textModel ? { textModel: config.gemini.textModel } : {}),
+        ...(config.gemini.visionModel ? { visionModel: config.gemini.visionModel } : {}),
+        ...(config.gemini.embeddingModel ? { embeddingModel: config.gemini.embeddingModel } : {}),
+        ...(config.gemini.transcribeModel ? { transcribeModel: config.gemini.transcribeModel } : {}),
+        maxOutputTokens: config.gemini.maxOutputTokens,
       },
-      snsTopicArn: config.snsTopicArn,
+      embeddingDimensions: config.gemini.embeddingDimensions,
+      maxContextChars: retrievalConfig.maxContextChars,
+      pool: store.connectionPool,
+      chunksTable: config.postgres.chunksTable,
+      enableFaceSignals: config.enableFaceSignals,
       chain: {
         chainId: config.chain.chainId,
         chainName: config.chain.chainName,
@@ -39,7 +67,6 @@ export function providers(): ProviderBundle {
         settlementPrivateKey: config.chain.settlementPrivateKey,
         confirmations: config.chain.confirmations,
       },
-      enableFaceSignals: config.enableFaceSignals,
     });
     return bundle;
   }

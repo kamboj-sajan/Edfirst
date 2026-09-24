@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { childEnv } from './env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -32,7 +33,7 @@ function prefix(name, stream, target) {
 }
 
 function run(args, { name, cwd = root } = {}) {
-  const child = spawn(npm, args, { cwd, stdio: name ? ['ignore', 'pipe', 'pipe'] : 'inherit' });
+  const child = spawn(npm, args, { cwd, env: childEnv(root), stdio: name ? ['ignore', 'pipe', 'pipe'] : 'inherit' });
   if (name) {
     prefix(name, child.stdout, process.stdout);
     prefix(name, child.stderr, process.stderr);

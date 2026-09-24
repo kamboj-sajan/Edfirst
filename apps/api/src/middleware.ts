@@ -51,7 +51,18 @@ export function attachPrincipal(auth: AuthProvider) {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const header = req.header('authorization');
     const bearer = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
-    const token = bearer ?? (req as Request & { cookies?: Record<string, string> }).cookies?.edfirst_session;
+
+    // The session cookie is only ever set by local auth, which signs with a
+    // symmetric key. When an external issuer is configured the cookie can only
+    // be a leftover from a previous local-auth session, and feeding it to a
+    // JWKS verifier fails with `Unsupported "alg" value for a JSON Web Key
+    // Set` — an error that reads as a broken issuer setup and sends you
+    // looking in entirely the wrong place.
+    const cookie = auth.kind === 'local'
+      ? (req as Request & { cookies?: Record<string, string> }).cookies?.edfirst_session
+      : undefined;
+
+    const token = bearer ?? cookie;
     if (!token) return next();
     const user = await auth.verify(token);
     if (user) req.principal = { userId: user.userId, role: user.role, email: user.email };
@@ -113,7 +124,7 @@ export const param = (req: Request, name: string): string => {
  *
  * Adequate for a single node and for the expensive AI endpoints it guards. A
  * multi-node deployment should point this at a shared counter; see
- * `docs/DEPLOYMENT.md`.
+ * `docs/DEPLOY-VERCEL-RENDER.md`.
  */
 const buckets = new Map<string, { count: number; resetAt: number }>();
 

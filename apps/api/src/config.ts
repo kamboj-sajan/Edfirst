@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  analyticsConfig, appConfig, chainConfig, languages, modelConfig, proctoringConfig,
+  analyticsConfig, appConfig, chainConfig, languages, proctoringConfig,
   runMode, uploadConfig,
 } from '@edfirst/core';
 
@@ -22,7 +22,28 @@ const bool = (key: string, fallback: boolean): boolean => {
   return raw === undefined ? fallback : raw === '1' || raw.toLowerCase() === 'true';
 };
 
-const dataDir = path.resolve(env('EDFIRST_DATA_DIR', '.edfirst-data')!);
+/**
+ * Anchored to the repository root rather than the working directory. Without
+ * that, `npm run seed` (which npm runs from `apps/api/`) and a server started
+ * from the repository root use two different directories, and the second comes
+ * up with an empty database and no explanation.
+ */
+function repositoryRoot(): string {
+  let dir = process.cwd();
+  for (let depth = 0; depth < 6; depth += 1) {
+    try {
+      if (JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).workspaces) return dir;
+    } catch { /* not a manifest — keep walking up */ }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return process.cwd();
+}
+
+const dataDir = process.env.EDFIRST_DATA_DIR
+  ? path.resolve(process.env.EDFIRST_DATA_DIR)
+  : path.join(repositoryRoot(), '.edfirst-data');
 
 /**
  * Demo secrets are generated on first run and kept in the local data directory,
@@ -76,30 +97,93 @@ export const config = {
   storageSigningSecret: requiredSecret('EDFIRST_STORAGE_SIGNING_SECRET', 'The object URL signing secret'),
   sessionTtlSec: num('EDFIRST_SESSION_TTL_SEC', 60 * 60 * 12),
 
-  /** `dynamodb` in connected mode, `file` locally. */
-  store: env('EDFIRST_STORE', runMode === 'connected' ? 'dynamodb' : 'file')!,
-  tableName: env('EDFIRST_TABLE_NAME', 'edfirst')!,
-  region: env('AWS_REGION', 'us-east-1')!,
+  /** `postgres` in connected mode, `file` locally. */
+  store: env('EDFIRST_STORE', runMode === 'connected' ? 'postgres' : 'file')!,
   bucket: env('EDFIRST_S3_BUCKET', '')!,
 
+  /**
+   * Signing region for the object store. Part of the S3 signature algorithm
+   * rather than a deployment location: R2 accepts `auto`, MinIO ignores it,
+   * and it only names a real region if you point this at a provider that has
+   * them. `us-east-1` is the value every implementation accepts.
+   */
+  region: env('EDFIRST_S3_REGION', 'us-east-1')!,
+
+  /**
+   * S3-compatible object storage. Set an endpoint and the self-hosted bundle
+   * stores objects there instead of on the local disk — which is what makes it
+   * deployable to a host with no persistent volume.
+   */
+  s3Compatible: {
+    endpoint: env('EDFIRST_S3_ENDPOINT', '')!,
+    accessKeyId: env('EDFIRST_S3_ACCESS_KEY_ID', '')!,
+    secretAccessKey: env('EDFIRST_S3_SECRET_ACCESS_KEY', '')!,
+    forcePathStyle: bool('EDFIRST_S3_FORCE_PATH_STYLE', true),
+  },
+
+  postgres: {
+    url: env('DATABASE_URL', env('EDFIRST_POSTGRES_URL', ''))!,
+    /** Table names are configurable so one database can host several stages. */
+    itemsTable: env('EDFIRST_PG_ITEMS_TABLE', 'edfirst_items')!,
+    chunksTable: env('EDFIRST_PG_CHUNKS_TABLE', 'edfirst_chunks')!,
+    poolSize: num('EDFIRST_PG_POOL_SIZE', 10),
+    /**
+     * Most hosted Postgres providers terminate plaintext connections, and
+     * several present a certificate that does not chain to a public root. The
+     * default verifies; set this only if your provider documents it.
+     */
+    rejectUnauthorized: bool('EDFIRST_PG_REJECT_UNAUTHORIZED', true),
+  },
+
+  gemini: {
+    apiKey: env('EDFIRST_GEMINI_API_KEY', env('GEMINI_API_KEY', ''))!,
+    textModel: env('EDFIRST_GEMINI_TEXT_MODEL', '')!,
+    visionModel: env('EDFIRST_GEMINI_VISION_MODEL', '')!,
+    embeddingModel: env('EDFIRST_GEMINI_EMBEDDING_MODEL', '')!,
+    transcribeModel: env('EDFIRST_GEMINI_TRANSCRIBE_MODEL', '')!,
+    maxOutputTokens: num('EDFIRST_GEMINI_MAX_TOKENS', 8192),
+    /**
+     * Deliberately separate from `EDFIRST_EMBEDDING_DIMENSIONS`, which sizes
+     * the demo provider's hashed vectors at 256. This is a real embedding
+     * model, and 768 is the largest size that stays inside pgvector's
+     * 2,000-dimension index limit with room to spare.
+     */
+    embeddingDimensions: num('EDFIRST_GEMINI_EMBEDDING_DIMENSIONS', 768),
+  },
+
   auth: {
-    /** `cognito` verifies real Cognito tokens; `local` issues its own. */
-    provider: env('EDFIRST_AUTH_PROVIDER', runMode === 'connected' ? 'cognito' : 'local')!,
-    cognitoUserPoolId: env('EDFIRST_COGNITO_USER_POOL_ID', '')!,
-    cognitoClientId: env('EDFIRST_COGNITO_CLIENT_ID', '')!,
-    cognitoRegion: env('EDFIRST_COGNITO_REGION', env('AWS_REGION', 'us-east-1'))!,
+    /**
+     * `oidc` verifies any OpenID Connect issuer's tokens against its JWKS —
+     * Clerk, Google, Auth0 — and is the default in connected mode. `local`
+     * issues its own tokens and is a demo affordance only.
+     */
+    provider: env('EDFIRST_AUTH_PROVIDER', runMode === 'connected' ? 'oidc' : 'local')!,
+    oidc: {
+      /** e.g. https://your-app.clerk.accounts.dev or https://accounts.google.com */
+      issuer: env('EDFIRST_OIDC_ISSUER', '')!,
+      /**
+       * Discovered from the issuer when blank. Set it only for an issuer that
+       * does not publish `/.well-known/openid-configuration`.
+       */
+      jwksUri: env('EDFIRST_OIDC_JWKS_URI', '')!,
+      /** The client id. Verified as the `aud` claim; blank skips that check. */
+      audience: env('EDFIRST_OIDC_AUDIENCE', '')!,
+      /** Claim holding the user's email. Standard OIDC is `email`. */
+      emailClaim: env('EDFIRST_OIDC_EMAIL_CLAIM', 'email')!,
+      nameClaim: env('EDFIRST_OIDC_NAME_CLAIM', 'name')!,
+      /**
+       * The issuer's *publishable* key, which the sign-in widget needs in the
+       * browser. It is designed to be public — it identifies the application
+       * to the issuer and authorises nothing — but it is still served from
+       * `GET /config` rather than added as a second `NEXT_PUBLIC_` variable,
+       * so the list of things baked into the bundle stays at one and the key
+       * can be changed without a rebuild.
+       */
+      publishableKey: env('EDFIRST_CLERK_PUBLISHABLE_KEY', env('EDFIRST_OIDC_PUBLISHABLE_KEY', ''))!,
+    },
     /** Address of the first account, which is granted the admin role. */
     bootstrapAdminEmail: env('EDFIRST_ADMIN_EMAIL', '')!,
   },
-
-  openSearch: {
-    node: env('EDFIRST_OPENSEARCH_NODE', '')!,
-    index: env('EDFIRST_OPENSEARCH_INDEX', 'edfirst-chunks')!,
-    username: env('EDFIRST_OPENSEARCH_USERNAME', '')!,
-    password: env('EDFIRST_OPENSEARCH_PASSWORD', '')!,
-  },
-
-  snsTopicArn: env('EDFIRST_SNS_TOPIC_ARN', '')!,
 
   chain: {
     ...chainConfig,
@@ -107,14 +191,10 @@ export const config = {
     settlementPrivateKey: env('EDFIRST_SETTLEMENT_PRIVATE_KEY', '')!,
   },
 
-  bedrock: {
-    textModelId: modelConfig.textModelId,
-    visionModelId: modelConfig.visionModelId,
-    embeddingModelId: modelConfig.embeddingModelId,
-    maxOutputTokens: modelConfig.maxOutputTokens,
-  },
-
-  /** Processing runs in-process locally; Step Functions drives it on AWS. */
+  /**
+   * Processing runs in-process. It is inline in demo mode and queued behind
+   * the job runner otherwise; there is no external orchestrator.
+   */
   inlineProcessing: bool('EDFIRST_INLINE_PROCESSING', runMode === 'demo'),
   enableFaceSignals: proctoringConfig.enableVisionSignals,
   logLevel: env('EDFIRST_LOG_LEVEL', 'info')!,
@@ -126,6 +206,10 @@ export function publicConfig() {
     productName: appConfig.productName,
     tagline: appConfig.tagline,
     mode: config.mode,
+    auth: {
+      provider: config.auth.provider,
+      publishableKey: config.auth.oidc.publishableKey,
+    },
     languages: languages.map((l) => ({ code: l.code, label: l.label, nativeLabel: l.nativeLabel })),
     upload: {
       maxPdfBytes: uploadConfig.maxPdfBytes,

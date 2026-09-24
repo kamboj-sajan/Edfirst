@@ -40,15 +40,20 @@ export interface LanguageDefinition {
   code: LanguageCode;
   label: string;
   nativeLabel: string;
-  /** Polly voice used for narrated notes. */
+  /**
+    * Voice name for narrated notes. Opaque to the application: it is passed
+    * through to whichever speech provider is wired in and forms part of the
+    * audio cache key, so changing it regenerates narration rather than
+    * serving the previous voice's audio.
+    */
   voice: string;
   rtl: boolean;
 }
 
 /** Extensible: adding an entry is all that is required to offer a language. */
 export const languages: LanguageDefinition[] = [
-  { code: 'en', label: 'English', nativeLabel: 'English', voice: env('EDFIRST_POLLY_VOICE_EN', 'Joanna')!, rtl: false },
-  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', voice: env('EDFIRST_POLLY_VOICE_HI', 'Kajal')!, rtl: false },
+  { code: 'en', label: 'English', nativeLabel: 'English', voice: env('EDFIRST_VOICE_EN', 'default')!, rtl: false },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', voice: env('EDFIRST_VOICE_HI', 'default')!, rtl: false },
 ];
 
 export const defaultLanguage: LanguageCode = (env('EDFIRST_DEFAULT_LANGUAGE', 'en') as LanguageCode);
@@ -108,6 +113,13 @@ export const retrievalConfig = {
   /** Hard cap on characters of evidence handed to the model. */
   maxContextChars: num('EDFIRST_RETRIEVAL_MAX_CONTEXT_CHARS', 12000),
   minScore: num('EDFIRST_RETRIEVAL_MIN_SCORE', 0.12),
+  /**
+   * Tool calls the tutor may make while looking for evidence, beyond the
+   * retrieval it is seeded with. Each one is a round trip to the model, so
+   * this trades latency for thoroughness; 1 makes the tutor effectively
+   * single-pass.
+   */
+  agentMaxSteps: num('EDFIRST_TUTOR_MAX_STEPS', 4),
   chunkChars: num('EDFIRST_CHUNK_CHARS', 900),
   chunkOverlapChars: num('EDFIRST_CHUNK_OVERLAP_CHARS', 150),
   embeddingDimensions: num('EDFIRST_EMBEDDING_DIMENSIONS', 256),
@@ -158,11 +170,35 @@ export const proctoringConfig = {
   noFaceFlagMs: num('EDFIRST_PROCTORING_NO_FACE_MS', 20000),
   tabSwitchFlagCount: num('EDFIRST_PROCTORING_TAB_SWITCHES', 3),
   enableVisionSignals: bool('EDFIRST_PROCTORING_VISION', false),
+  /**
+   * Lets a course's instructors watch a qualifying attempt in progress, a
+   * frame-interval behind live. Off by default: it changes what the student is
+   * consenting to, so it should be a deliberate choice rather than something
+   * that arrives with an upgrade.
+   */
+  enableLiveObservation: bool('EDFIRST_PROCTORING_LIVE', false),
 } as const;
 
-export const proctoringDisclosure = (retentionDays: number): string =>
+/**
+ * What the student is told before consenting.
+ *
+ * This must describe what actually happens, including the parts nobody enjoys
+ * disclosing. When `liveObservation` is on, an instructor can watch the
+ * attempt while it is in progress — materially different from being recorded
+ * for later review, and the difference is exactly what a student would want to
+ * know. Changing this text means bumping
+ * `EDFIRST_PROCTORING_POLICY_VERSION`, because consent already captured was
+ * given against the words that were shown at the time.
+ */
+export const proctoringDisclosure = (
+  retentionDays: number,
+  liveObservation = proctoringConfig.enableLiveObservation,
+): string =>
   [
     'Your webcam will record continuously for the duration of this attempt.',
+    ...(liveObservation
+      ? ['This course’s instructors may also watch your attempt while it is in progress, a short delay behind live.']
+      : []),
     'The recording is linked only to this attempt and is visible only to this course’s instructors and platform administrators.',
     `It is deleted automatically ${retentionDays} days after the attempt.`,
     'Automated checks (for example, whether a face is visible) produce signals for human review only. They never change your score.',
@@ -204,24 +240,6 @@ export const chainConfig = {
   /** Partial-refund share on a missed goal, fixed and shown before staking. */
   missedRefundBps: num('EDFIRST_MISSED_REFUND_BPS', 0),
   confirmations: num('EDFIRST_CHAIN_CONFIRMATIONS', 1),
-} as const;
-
-/* ------------------------------------------------------------ AI models */
-
-/**
- * Model identifiers are configuration, never guesses baked into code.
- * Run `aws bedrock list-foundation-models --region <region>` (or open the
- * Bedrock model catalogue) and set these to a model your account has access to.
- * The connected provider validates them at startup and fails loudly if unset.
- */
-export const modelConfig = {
-  region: env('AWS_REGION', 'us-east-1')!,
-  textModelId: env('EDFIRST_BEDROCK_TEXT_MODEL_ID', '')!,
-  visionModelId: env('EDFIRST_BEDROCK_VISION_MODEL_ID', '')!,
-  /** `amazon.titan-embed-text-v2:0` supports 1024 / 512 / 256 dimensions. */
-  embeddingModelId: env('EDFIRST_BEDROCK_EMBEDDING_MODEL_ID', 'amazon.titan-embed-text-v2:0')!,
-  embeddingDimensions: retrievalConfig.embeddingDimensions,
-  maxOutputTokens: num('EDFIRST_BEDROCK_MAX_TOKENS', 4096),
 } as const;
 
 /* --------------------------------------------------------------- uploads */

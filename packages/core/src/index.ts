@@ -4,6 +4,7 @@ export * from './schemas.js';
 export * from './providers/index.js';
 
 export * from './domain/access.js';
+export * from './domain/agentLoop.js';
 export * from './domain/chunking.js';
 export * from './domain/completion.js';
 export * from './domain/confusion.js';

@@ -8,7 +8,7 @@
  * same thing as the original.
  */
 import type {
-  AudioAsset, LanguageCode, Notes, Outline, Question, Quiz, TranslationRecord,
+  AudioAsset, LanguageCode, Notes, Outline, ProviderOrigin, Question, Quiz, TranslationRecord,
 } from '@edfirst/core';
 import { languages, newId, translationGlossary, uploadConfig } from '@edfirst/core';
 import { badRequest, notFound } from '../middleware.js';
@@ -17,30 +17,43 @@ import { providers } from './providers.js';
 
 const glossaryFor = (language: LanguageCode): Record<string, string> => translationGlossary[language] ?? {};
 
-async function translateText(text: string, from: LanguageCode, to: LanguageCode): Promise<string> {
+/**
+ * Collects the origin the translation provider actually reported.
+ *
+ * A translated document is hundreds of provider calls, but the record stores
+ * one origin. It has to be the one the provider returned: reconstructing it
+ * from the run mode names whichever vendor was wired in when the line was
+ * written, and goes quietly wrong the moment the bundle changes.
+ */
+interface OriginSink { origin?: ProviderOrigin }
+
+async function translateText(
+  text: string, from: LanguageCode, to: LanguageCode, sink?: OriginSink,
+): Promise<string> {
   if (!text.trim() || from === to) return text;
   const result = await providers().translation.translate({ text, from, to, glossary: glossaryFor(to) });
+  if (sink) sink.origin ??= result.origin;
   return result.text;
 }
 
 /** Notes: prose is translated, structure and source references are preserved. */
-export async function translateNotes(notes: Notes, to: LanguageCode): Promise<Notes> {
+export async function translateNotes(notes: Notes, to: LanguageCode, sink?: OriginSink): Promise<Notes> {
   const from = notes.language;
   return {
     ...notes,
     language: to,
-    overview: await translateText(notes.overview, from, to),
-    objectives: await Promise.all(notes.objectives.map((o) => translateText(o, from, to))),
-    takeaways: await Promise.all(notes.takeaways.map((t) => translateText(t, from, to))),
-    revisionSummary: await translateText(notes.revisionSummary, from, to),
+    overview: await translateText(notes.overview, from, to, sink),
+    objectives: await Promise.all(notes.objectives.map((o) => translateText(o, from, to, sink))),
+    takeaways: await Promise.all(notes.takeaways.map((t) => translateText(t, from, to, sink))),
+    revisionSummary: await translateText(notes.revisionSummary, from, to, sink),
     sections: await Promise.all(notes.sections.map(async (section) => ({
       ...section,
-      heading: await translateText(section.heading, from, to),
-      body: await translateText(section.body, from, to),
-      keyConcepts: await Promise.all(section.keyConcepts.map((c) => translateText(c, from, to))),
+      heading: await translateText(section.heading, from, to, sink),
+      body: await translateText(section.body, from, to, sink),
+      keyConcepts: await Promise.all(section.keyConcepts.map((c) => translateText(c, from, to, sink))),
       definitions: await Promise.all(section.definitions.map(async (d) => ({
-        term: await translateText(d.term, from, to),
-        definition: await translateText(d.definition, from, to),
+        term: await translateText(d.term, from, to, sink),
+        definition: await translateText(d.definition, from, to, sink),
       }))),
       // Formulas, tables, charts and refs keep their original values: notation,
       // numbers and units must not be rewritten by a translator.
@@ -53,15 +66,15 @@ export async function translateNotes(notes: Notes, to: LanguageCode): Promise<No
 }
 
 /** Quiz: ids, correct answers, rubric terms and refs are never translated. */
-export async function translateQuiz(quiz: Quiz, to: LanguageCode): Promise<Quiz> {
+export async function translateQuiz(quiz: Quiz, to: LanguageCode, sink?: OriginSink): Promise<Quiz> {
   const from = quiz.language;
   const questions: Question[] = await Promise.all(quiz.questions.map(async (q) => ({
     ...q,
-    text: await translateText(q.text, from, to),
-    topic: await translateText(q.topic, from, to),
-    explanation: await translateText(q.explanation, from, to),
+    text: await translateText(q.text, from, to, sink),
+    topic: await translateText(q.topic, from, to, sink),
+    explanation: await translateText(q.explanation, from, to, sink),
     options: q.options
-      ? await Promise.all(q.options.map(async (o) => ({ optionId: o.optionId, text: await translateText(o.text, from, to) })))
+      ? await Promise.all(q.options.map(async (o) => ({ optionId: o.optionId, text: await translateText(o.text, from, to, sink) })))
       : undefined,
     // The answer key and the rubric stay in the source language: grading must
     // not depend on which language the student happened to read the quiz in.
@@ -74,11 +87,11 @@ export async function translateQuiz(quiz: Quiz, to: LanguageCode): Promise<Quiz>
   return { ...quiz, language: to, questions };
 }
 
-export async function translateOutline(outline: Outline, to: LanguageCode): Promise<Outline> {
+export async function translateOutline(outline: Outline, to: LanguageCode, sink?: OriginSink): Promise<Outline> {
   const from = outline.language;
   const translateSection = async (s: Outline['sections'][number]): Promise<Outline['sections'][number]> => ({
     ...s,
-    title: await translateText(s.title, from, to),
+    title: await translateText(s.title, from, to, sink),
     children: s.children ? await Promise.all(s.children.map(translateSection)) : undefined,
   });
   return { ...outline, language: to, sections: await Promise.all(outline.sections.map(translateSection)) };
@@ -110,11 +123,12 @@ export async function getOrCreateTranslation(
   const cached = await repos.getTranslation(kind, sourceId, version, to);
   if (cached) return { payload: cached.payload, cached: true, origin: cached.origin };
 
+  const sink: OriginSink = {};
   const payload = kind === 'notes'
-    ? await translateNotes(source as Notes, to)
+    ? await translateNotes(source as Notes, to, sink)
     : kind === 'quiz'
-      ? await translateQuiz(source as Quiz, to)
-      : await translateOutline(source as Outline, to);
+      ? await translateQuiz(source as Quiz, to, sink)
+      : await translateOutline(source as Outline, to, sink);
 
   const record: TranslationRecord = {
     translationId: newId('trn'),
@@ -125,7 +139,9 @@ export async function getOrCreateTranslation(
     payload,
     glossaryApplied: Object.keys(glossaryFor(to)),
     createdAt: new Date().toISOString(),
-    origin: { mode: providers().mode, provider: providers().mode === 'demo' ? 'demo-glossary' : 'amazon-translate' },
+    // Nothing was sent to the provider when the document is already in the
+    // target language or holds no prose, so there is no origin to report.
+    origin: sink.origin ?? { mode: providers().mode, provider: 'no-translation-required' },
   };
   await repos.saveTranslation(record);
   return { payload, cached: false, origin: record.origin };

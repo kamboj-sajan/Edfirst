@@ -265,7 +265,7 @@ export function createDemoTranscriptionProvider(storage: StorageProvider): Trans
       }
 
       throw new DemoCapabilityError(
-        'Demo mode has no speech recognition. Upload a .vtt or .srt transcript alongside the video, embed a subtitle track, or switch to connected mode to use Amazon Transcribe.',
+        'Demo mode has no speech recognition. Upload a .vtt or .srt transcript alongside the video, embed a subtitle track, or switch to connected mode for automatic transcription.',
       );
     },
   };

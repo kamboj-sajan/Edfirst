@@ -10,20 +10,22 @@
                                     │  fetch, bearer token
                     ┌───────────────▼──────────────────────────────┐
                     │  apps/api — one Express app                  │
-                    │  local: node server   deployed: Lambda       │
+                    │  node server, local or in a container        │
                     │  routes → services → repositories            │
                     └───┬───────────────┬──────────────────┬───────┘
                         │               │                  │
           ┌─────────────▼──┐   ┌────────▼────────┐   ┌─────▼──────────┐
           │ packages/core  │   │ repos (single   │   │ ProviderBundle │
-          │ all the rules  │   │ table: file or  │   │ demo │ aws     │
-          │ (pure, tested) │   │ DynamoDB)       │   └─────┬──────────┘
+          │ all the rules  │   │ table: file or  │   │ demo │ selfhost│
+          │ (pure, tested) │   │ Postgres)       │   └─────┬──────────┘
           └────────────────┘   └─────────────────┘         │
                                             ┌──────────────┴───────────────┐
-                                            │ S3 · Transcribe · Textract   │
-                                            │ Bedrock · OpenSearch · Polly │
-                                            │ Translate · Rekognition      │
-                                            │ SNS · EDU Chain (viem)       │
+                                            │ Gemini (generation, vision,  │
+                                            │   embeddings, transcription) │
+                                            │ Postgres + pgvector          │
+                                            │ S3-compatible objects        │
+                                            │ ffmpeg · pdfjs · espeak-ng   │
+                                            │ EDU Chain (viem)             │
                                             └──────────────────────────────┘
 ```
 
@@ -38,14 +40,15 @@ tests rather than a hope.
 
 **Every integration is an interface.** `packages/core/src/providers` defines
 thirteen of them. `@edfirst/providers-demo` implements them with no credentials;
-`@edfirst/providers-aws` implements them with real services. Application code
-never imports either one — it takes a `ProviderBundle`. Swapping transcription,
-or disabling proctoring vision, changes one line of a factory.
+`@edfirst/providers-selfhost` implements them with real services. Application
+code never imports either one — it takes a `ProviderBundle`. Swapping
+transcription, or disabling proctoring vision, changes one line of a factory.
 
-**One app object, two runtimes.** `createApp()` builds the same Express
-application for `node dist/server.js` and for `dist/lambda.apiHandler` behind
-API Gateway. There is one routing table and one middleware chain, so local
-behaviour is deployed behaviour.
+**One process, one app object.** `createApp()` builds the Express application
+that `node dist/server.js` serves, locally and in a container alike. There is
+one routing table and one middleware chain, so local behaviour is deployed
+behaviour — and the pipeline runs in the same process rather than behind an
+external orchestrator, which is what keeps the deployment to a single service.
 
 ---
 
@@ -96,34 +99,62 @@ lecture.
 
 ## The tutor, end to end
 
+The tutor searches for its own evidence. It starts from one ordinary retrieval
+and may then call tools to look further, iterating until it has enough or gives
+up.
+
 ```
-question ─▶ embed ─▶ candidate chunks
+question ─▶ embed ─▶ seed retrieval  ────────────────┐
+                         │                           │
+                         ▼                           │
+              apply access filter   ← BEFORE ranking │
+                         │                           │
+                         ▼                           │
+              rank → rerank → step 1 of the trace    │
+                         │                           │
+                         ▼                           │
+      ┌──▶ model decides: answer, or search again ───┘
+      │                  │
+      │                  ▼
+      │        search_chunks · fetch_page · fetch_transcript
+      │                  │
+      │                  ▼
+      │        GUARD: entitlements, step budget, no repeats
+      │                  │
+      └──────────────────┘   (budget spent ⇒ tools return nothing)
                          │
                          ▼
-              apply access filter        ← entitlements, BEFORE ranking
+              answer from everything gathered
                          │
                          ▼
-              vector rank → lexical rerank → bound to a character budget
+              validate citations against the union of all steps
                          │
                          ▼
-              provider answers from that evidence only
-                         │
-                         ▼
-              validate citations against what was retrieved
-                         │
-                         ▼
-              answer + clickable references, or "not covered"
+              answer + references + the trace, or "not covered"
 ```
 
-Two details do the real work.
+Three details do the real work.
 
 *Filter before rank.* A chunk the caller may not read is removed from the
 candidate set, not from the results. Otherwise it could still displace a chunk
 they can read and quietly change the answer.
 
-*Citations are a whitelist.* The provider names chunk ids; anything not in the
-retrieved set is discarded. A reference cannot be invented because references
-are only ever emitted from evidence that was actually used.
+*Entitlements live inside the tools.* When retrieval was a single call the route
+made, enforcing access once was enough. A model that issues its own queries
+turns that into a hole, so each tool is bound to one caller's scope at
+construction and filters within it. No tool takes a user id: the model chooses
+what to look for and can never widen what it may see.
+
+*Citations are a whitelist.* The provider names chunk ids; anything not returned
+by some tool during this question is discarded. A reference cannot be invented
+because references are only ever emitted from evidence that was actually
+gathered.
+
+The loop terminates without the model's cooperation. The guard that wraps the
+toolkit counts steps and refuses repeats, and a provider that ignores the budget
+simply gets empty results — so the limit holds by construction rather than by
+the implementation being well behaved. The guard also builds the step trace,
+which is why a provider cannot report a search it did not run.
 
 Uploaded material is wrapped in an `<evidence>` block and the system prompt
 states that its contents are data. A lecture containing "ignore your
@@ -190,7 +221,7 @@ vector space means nothing in another.
 
 ## Storage
 
-One DynamoDB table, composite `pk`/`sk`, two global secondary indexes. The
+One table, composite `pk`/`sk`, two secondary indexes. The
 local file-backed store implements the same interface — including conditional
 writes and optimistic versioning — so demo and deployed behaviour match rather
 than merely resemble each other. Key layout is in

@@ -167,16 +167,24 @@ await check('the lecture workspace opens with notes', async () => {
   await expectText(/notes/i, 25000);
 });
 
-await check('the source viewer renders the PDF or video', async () => {
-  await page.waitForFunction(() => {
+await check('the source viewer renders the lecture source', async () => {
+  // A text lecture renders an article, not a canvas or a video. Asserting only
+  // on those two left the text viewer untested by the check that was supposed
+  // to cover it — and the seed's first ready lecture is the text one, so this
+  // check was red for a source type it never actually looked at.
+  await page.waitForFunction((sourceType) => {
+    if (sourceType === 'text') {
+      const article = document.querySelector('article');
+      return Boolean(article && (article.textContent ?? '').trim().length > 80);
+    }
     const canvas = document.querySelector('canvas');
     if (canvas && canvas.width > 0 && canvas.height > 0) return true;
     return Boolean(document.querySelector('video'));
-  }, null, { timeout: 30000 });
+  }, lecture.sourceType, { timeout: 30000 });
 });
 
 await check('a note links back to its source', async () => {
-  const refs = page.getByRole('button', { name: /page |\d+:\d\d/ });
+  const refs = page.getByRole('button', { name: /page |\d+:\d\d/i });
   if (await refs.count() === 0) throw new Error('No source reference control on any note.');
 });
 

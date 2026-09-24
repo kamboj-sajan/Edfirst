@@ -9,8 +9,8 @@ import {
 import { formatDateTime, relativeTime, stageLabel } from '@/lib/format';
 import { PageHeader } from '@/components/shell';
 import {
-  Badge, Button, Callout, Card, CardHeader, Checkbox, EmptyState, Field, LoadingPanel,
-  Select, Tab, TabList, TabPanel, Tabs, useToast,
+  Badge, Button, Callout, Card, Checkbox, EmptyState, Field, LoadingPanel, Select, Tab,
+  TabList, TabPanel, Tabs, useToast,
 } from '@/components/ui';
 import { StatTile } from '@/components/charts';
 
