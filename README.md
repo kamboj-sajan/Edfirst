@@ -21,6 +21,27 @@ upload → outline → notes → ask → quiz (optionally proctored) → progres
 
 ---
 
+## Demo
+
+![EdFirst walkthrough: a student opens a lecture, checks a note against the PDF, asks the tutor and starts a quiz; an instructor reviews analytics and a flagged attempt](docs/demo/edfirst-demo.gif)
+
+A one-minute walkthrough recorded from the running app in demo mode
+([full-resolution MP4](docs/demo/edfirst-demo.mp4)). Nothing in it is mocked:
+the notes, tutor answers and charts are what the seeded stack produced, and the
+captions only name each step. `npm run demo:record` re-records it.
+
+| Student dashboard | Notes linked to the page they came from |
+|---|---|
+| ![Student dashboard with points, streak, quiz average and an active commitment](docs/demo/screenshots/02-dashboard.png) | ![Lecture workspace: the PDF on the left, generated notes and a table on the right, each section with a page chip](docs/demo/screenshots/03-lecture-notes.png) |
+| **A tutor that cites its sources** | **A quiz with no answer key in the browser** |
+| ![Tutor answer about the median, with source chips under it](docs/demo/screenshots/04-tutor.png) | ![Practice quiz question with four options](docs/demo/screenshots/05-quiz.png) |
+| **Learning commitments (simulated chain)** | **Instructor analytics from recorded activity** |
+| ![Commitments screen explaining settlement, with an active simulated stake](docs/demo/screenshots/06-commitments.png) | ![Heatmap of where students revisit the video, and questions ranked by fail rate](docs/demo/screenshots/07-analytics.png) |
+| **Integrity review: flags go to a person** | **Landing page** |
+| ![A flagged attempt awaiting human review, with its signals listed](docs/demo/screenshots/08-integrity-review.png) | ![EdFirst landing page](docs/demo/screenshots/01-landing.png) |
+
+---
+
 ## Run it in two minutes
 
 No cloud account, no credentials, no configuration.
@@ -116,6 +137,7 @@ npm run dev            # API and web together
 npm run build          # build every workspace
 npm test               # core domain tests + API integration tests
 npm run test:e2e       # browser pass over the core journey
+npm run demo:record    # re-record docs/demo against a running stack (Playwright + ffmpeg)
 npm run seed           # (re)seed the demo course
 npm run jobs -w @edfirst/api   # run the scheduled jobs once
 

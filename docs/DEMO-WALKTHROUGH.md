@@ -7,6 +7,9 @@ faked version would look like instead.
 Everything here runs in **demo mode**: no credentials, deterministic local
 providers. The interface labels anything produced that way as **Simulated**.
 
+To watch before running it, a one-minute recording of this tour is at the top
+of the [README](../README.md#demo), with stills in [demo/](demo/).
+
 ---
 
 ## Before you start

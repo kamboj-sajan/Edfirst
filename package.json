@@ -26,7 +26,8 @@
     "dev": "node scripts/dev.mjs",
     "start": "node scripts/start.mjs",
     "test": "npm run build:core && npm run build:api && npm run test -w @edfirst/core && npm run test -w @edfirst/api",
-    "test:e2e": "node scripts/e2e.mjs"
+    "test:e2e": "node scripts/e2e.mjs",
+    "demo:record": "node scripts/record-demo.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",
